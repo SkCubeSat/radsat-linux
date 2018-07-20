@@ -1,6 +1,6 @@
 #!/bin/sh
 
-NAME=app-service
+NAME=kubos-app-service
 PROG=/usr/sbin/${NAME}
 PID=/var/run/${NAME}.pid
 
