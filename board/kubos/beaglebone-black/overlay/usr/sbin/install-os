@@ -174,28 +174,34 @@ root_disk_name() {
             ;;
     esac
 
-    # BusyBox often mounts PARTUUID=... as /dev/root — resolve via cmdline + MBR sig.
-    _partuuid=""
+    # BusyBox often mounts as /dev/root — resolve via cmdline.
     if [ -r /proc/cmdline ]; then
+        # Explicit device node: root=/dev/mmcblk0p2 (serial one-shot / legacy)
+        _dev=$(sed -n 's/.*root=\(\/dev\/mmcblk[0-9][^ ]*\).*/\1/p' /proc/cmdline)
+        if [ -n "$_dev" ]; then
+            _name=$(basename "$_dev")
+            case "$_name" in
+                mmcblk*p*) echo "${_name%%p*}"; return 0 ;;
+                mmcblk*) echo "$_name"; return 0 ;;
+            esac
+        fi
+        # PARTUUID=... — match MBR signature on each mmc disk
         _partuuid=$(sed -n 's/.*root=PARTUUID=\([^ ]*\).*/\1/p' /proc/cmdline)
+        if [ -n "$_partuuid" ]; then
+            _sig=$(echo "$_partuuid" | sed 's/-.*//' | tr 'A-F' 'a-f')
+            for _b in /sys/block/mmcblk*; do
+                [ -d "$_b" ] || continue
+                _d=$(basename "$_b")
+                case "$_d" in
+                    *boot*|*rpmb*) continue ;;
+                esac
+                _raw=$(mbr_sig_le "/dev/$_d")
+                [ "$_raw" = "$_sig" ] || continue
+                echo "$_d"
+                return 0
+            done
+        fi
     fi
-    if [ -z "$_partuuid" ]; then
-        echo ""
-        return 0
-    fi
-    _sig=$(echo "$_partuuid" | sed 's/-.*//' | tr 'A-F' 'a-f')
-    _part=${_partuuid#*-}
-    for _b in /sys/block/mmcblk*; do
-        [ -d "$_b" ] || continue
-        _d=$(basename "$_b")
-        case "$_d" in
-            *boot*|*rpmb*) continue ;;
-        esac
-        _raw=$(mbr_sig_le "/dev/$_d")
-        [ "$_raw" = "$_sig" ] || continue
-        echo "$_d"
-        return 0
-    done
     echo ""
 }
 
@@ -291,15 +297,22 @@ dd_span() {
 # MBR disk signature at offset 440. Kubos SD primary uses KLNX (0x4B4C4E58).
 # eMMC gets YNLK so PARTUUIDs do not collide while both media are present.
 set_disk_signature_emmc() {
+    # ASCII YNLK at MBR offset 440 → PARTUUID prefix 4b4c4e59
     echo "OS Install: Assigning unique eMMC disk signature (YNLK)"
-    printf '\131\116\114\113' | dd of="$1" bs=1 seek=440 count=4 conv=notrunc 2>/dev/null
+    printf 'YNLK' | dd of="$1" bs=1 seek=440 count=4 conv=notrunc
     sync
+    _got=$(dd if="$1" bs=1 skip=440 count=4 2>/dev/null)
+    if [ "$_got" != "YNLK" ]; then
+        echo "install-os: ERROR eMMC signature stamp failed (got '$_got')" >&2
+        return 1
+    fi
+    echo "OS Install: eMMC signature verified YNLK"
 }
 
 set_disk_signature_sd() {
-    # 0x4B4C4E58 ("KLNX") little-endian on disk: 58 4E 4C 4B
-    echo "OS Install: Restoring SD primary disk signature (KLNX)"
-    printf '\130\116\114\113' | dd of="$1" bs=1 seek=440 count=4 conv=notrunc 2>/dev/null
+    # ASCII XNLK at offset 440 is LE image of 0x4B4C4E58 (KLNX) → PARTUUID 4b4c4e58
+    echo "OS Install: Restoring SD primary disk signature (KLNX/XNLK)"
+    printf 'XNLK' | dd of="$1" bs=1 seek=440 count=4 conv=notrunc
     sync
 }
 
@@ -449,6 +462,9 @@ fram_set_restore_offset() {
 
 fram_clear_recovery_after_verify() {
     if [ -x /usr/sbin/fram-set ]; then
+        # stop_services killed fram GraphQL; bring it back so fram-set works.
+        [ -x /etc/init.d/S80kubos-fram ] && /etc/init.d/S80kubos-fram start >/dev/null 2>&1 || true
+        sleep 1
         /usr/sbin/fram-set last_emmc_probe_ok true 2>/dev/null || true
         /usr/sbin/fram-set boot_media 0 2>/dev/null || true
         /usr/sbin/fram-set emmc_restore_offset 0 2>/dev/null || true
@@ -491,19 +507,47 @@ dd_span_resumable() {
 }
 
 verify_emmc_bootable() {
-    EMMC_NAME=$(basename "$EMMC")
     # Prefer a mounted or temporary mount of eMMC boot (p1) with a kernel file.
     _mp=/tmp/install-os-emmc-boot
+    _part="${EMMC}p1"
     mkdir -p "$_mp"
     umount "$_mp" 2>/dev/null || true
-    if mount -t vfat "${EMMC}p1" "$_mp" 2>/dev/null || mount "${EMMC}p1" "$_mp" 2>/dev/null; then
-        if [ -f "$_mp/kernel" ] || [ -f "$_mp/uImage" ] || [ -f "$_mp/zImage" ]; then
-            umount "$_mp" 2>/dev/null || true
-            return 0
-        fi
-        umount "$_mp" 2>/dev/null || true
+    # Kernel may still be settling partition nodes after MBR signature rewrite.
+    _i=0
+    while [ "$_i" -lt 10 ] && [ ! -b "$_part" ]; do
+        sleep 1
+        _i=$((_i + 1))
+    done
+    if [ ! -b "$_part" ]; then
+        echo "install-os: eMMC boot verify: $_part missing" >&2
+        return 1
     fi
-    echo "install-os: eMMC boot partition verify failed (no kernel)" >&2
+    _merr=$(mount -t vfat -o ro "$_part" "$_mp" 2>&1) || \
+        _merr=$(mount -o ro "$_part" "$_mp" 2>&1) || {
+        echo "install-os: eMMC boot verify: mount $_part failed: $_merr" >&2
+        return 1
+    }
+    # Case-insensitive match (VFAT); also accept FIT/ITB names used by some images.
+    _found=""
+    for _f in "$_mp"/* "$_mp"/.[!.]*; do
+        [ -e "$_f" ] || continue
+        [ -f "$_f" ] || continue
+        _bn=$(basename "$_f" | tr 'A-Z' 'a-z')
+        case "$_bn" in
+            kernel|kernel.itb|kubos-kernel.itb|uimage|zimage)
+                _found=$_bn
+                break
+                ;;
+        esac
+    done
+    if [ -n "$_found" ]; then
+        echo "OS Install: eMMC boot verify OK ($_found on ${_part})"
+        umount "$_mp" 2>/dev/null || true
+        return 0
+    fi
+    echo "install-os: eMMC boot partition verify failed (no kernel). Contents:" >&2
+    ls -la "$_mp" >&2 || true
+    umount "$_mp" 2>/dev/null || true
     return 1
 }
 

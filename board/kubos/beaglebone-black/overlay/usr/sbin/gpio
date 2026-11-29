@@ -1,0 +1,164 @@
+#!/bin/sh
+# Lightweight read-only GPIO status. BusyBox ash + curl only.
+# One GraphQL request for the full table.
+set -e
+
+URL="${GPIO_URL:-http://127.0.0.1:8095/graphql}"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  gpio                 table of all allowlisted pins
+  gpio <NAME>          one pin (e.g. VHF_IS_DEPLOYED)
+  gpio health          service health
+  GPIO_URL=... gpio    override GraphQL URL
+EOF
+  exit "${1:-0}"
+}
+
+case "${1:-}" in
+  -h|--help) usage 0 ;;
+esac
+
+NAME="${1:-}"
+
+graphql() {
+  q=$(printf '%s' "$1" | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g')
+  curl -fsS "$URL" \
+    -H 'content-type: application/json' \
+    --data "{\"query\":\"$q\"}"
+}
+
+json_str() {
+  # $1=blob $2=key -> string value
+  printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
+}
+
+json_raw() {
+  # $1=blob $2=key -> true|false|null|number (unquoted)
+  printf '%s' "$1" | sed -n "s/.*\"$2\":\(true\|false\|null\|-\{0,1\}[0-9][0-9]*\).*/\1/p"
+}
+
+fmt_logic() {
+  case "$1" in
+    true) printf 'HIGH' ;;
+    false) printf 'low' ;;
+    *) printf '-' ;;
+  esac
+}
+
+fmt_avail() {
+  case "$1" in
+    true) printf 'yes' ;;
+    false) printf 'no' ;;
+    *) printf '-' ;;
+  esac
+}
+
+fmt_dir() {
+  live="$1"
+  configured="$2"
+  case "$live" in
+    input|in) printf 'in'; return ;;
+    output|out) printf 'out'; return ;;
+  esac
+  case "$configured" in
+    input|in) printf 'in' ;;
+    output|out) printf 'out' ;;
+    *) printf '-' ;;
+  esac
+}
+
+fmt_raw() {
+  case "$1" in
+    ""|null) printf '-' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+print_header() {
+  printf '%-20s %3s %-5s %4s %-5s %-4s %-6s\n' \
+    NAME RAW LOGIC GPIO AVAIL DIR ACTIVE
+  printf '%s\n' '-----------------------------------------------------------'
+}
+
+print_row_from_blob() {
+  blob="$1"
+  name=$(json_str "$blob" name)
+  [ -n "$name" ] || return 0
+
+  gpio=$(json_raw "$blob" gpio)
+  avail=$(json_raw "$blob" available)
+  raw=$(json_raw "$blob" rawValue)
+  logic=$(json_raw "$blob" logicalHigh)
+  active=$(json_str "$blob" active)
+  direction=$(json_str "$blob" direction)
+  configured=$(json_str "$blob" configuredDirection)
+  [ -n "$active" ] || active="-"
+
+  printf '%-20s %3s %-5s %4s %-5s %-4s %-6s\n' \
+    "$name" \
+    "$(fmt_raw "$raw")" \
+    "$(fmt_logic "$logic")" \
+    "$gpio" \
+    "$(fmt_avail "$avail")" \
+    "$(fmt_dir "$direction" "$configured")" \
+    "$active"
+}
+
+# Walk each pin object. Append a newline so the last object is not dropped by read.
+foreach_pin_blob() {
+  body="$1"
+  printf '%s\n' "$body" | tr -d '\n' | sed 's/},{/}\n{/g' | sed 's/$/\n/' | while IFS= read -r blob; do
+    printf '%s' "$blob" | grep -q '"name"' || continue
+    print_row_from_blob "$blob"
+  done
+}
+
+if [ -z "$NAME" ]; then
+  print_header
+  body=$(graphql '{ pins { name gpio configuredDirection active available direction rawValue logicalHigh } }')
+  foreach_pin_blob "$body"
+  exit 0
+fi
+
+lower=$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]')
+if [ "$lower" = "health" ]; then
+  body=$(graphql '{ health { sysfsRoot pinCount readonly } }')
+  printf 'health:\n'
+  printf '  sysfsRoot: %s\n' "$(json_str "$body" sysfsRoot)"
+  printf '  pinCount: %s\n' "$(json_raw "$body" pinCount)"
+  printf '  readonly: %s\n' "$(json_raw "$body" readonly)"
+  exit 0
+fi
+
+gql_name=$(printf '%s' "$NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')
+body=$(graphql "{ pin(name: \"$gql_name\") { name gpio configuredDirection active available direction rawValue logicalHigh error } }")
+
+if printf '%s' "$body" | grep -q '"pin":null'; then
+  echo "gpio: unknown pin '$NAME'" >&2
+  exit 1
+fi
+
+blob=$(printf '%s' "$body" | tr -d '\n')
+name=$(json_str "$blob" name)
+gpio=$(json_raw "$blob" gpio)
+avail=$(json_raw "$blob" available)
+raw=$(json_raw "$blob" rawValue)
+logic=$(json_raw "$blob" logicalHigh)
+active=$(json_str "$blob" active)
+direction=$(json_str "$blob" direction)
+configured=$(json_str "$blob" configuredDirection)
+err=$(json_str "$blob" error)
+
+printf '%s:\n' "$name"
+printf '  gpio: %s\n' "$gpio"
+printf '  configuredDirection: %s\n' "$configured"
+printf '  active: %s\n' "$active"
+printf '  available: %s\n' "$avail"
+printf '  direction: %s\n' "$(fmt_dir "$direction" "-")"
+printf '  rawValue: %s\n' "$(fmt_raw "$raw")"
+printf '  logicalHigh: %s\n' "$(fmt_logic "$logic")"
+if [ -n "$err" ]; then
+  printf '  error: %s\n' "$err"
+fi

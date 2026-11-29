@@ -29,6 +29,17 @@ define GPIO_INSTALL_TARGET_CMDS
 	$(TARGET_STRIP) $(KUBOS_CARGO_OUTPUT_DIR)/gpio-service
 	$(INSTALL) -D -m 0755 $(KUBOS_CARGO_OUTPUT_DIR)/gpio-service \
 		$(TARGET_DIR)/usr/sbin
+	# Read-only CLI (Software gpio-service/scripts/gpio); overlay copy is fallback.
+	if [ -f $(KUBOS_DIR)/services/hardware-services/gpio-service/scripts/gpio ]; then \
+		$(INSTALL) -D -m 0755 $(KUBOS_DIR)/services/hardware-services/gpio-service/scripts/gpio \
+			$(TARGET_DIR)/usr/sbin/gpio; \
+	elif [ -f $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/board/kubos/beaglebone-black/overlay/usr/sbin/gpio ]; then \
+		$(INSTALL) -D -m 0755 $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/board/kubos/beaglebone-black/overlay/usr/sbin/gpio \
+			$(TARGET_DIR)/usr/sbin/gpio; \
+	fi; \
+	if [ -f $(TARGET_DIR)/usr/sbin/gpio ]; then \
+		sed -i 's/\r$$//' $(TARGET_DIR)/usr/sbin/gpio; \
+	fi
 
 	echo 'CHECK PROCESS kubos-gpio PIDFILE /var/run/gpio-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_GPIO_INIT_LVL}kubos-gpio start"' >> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
