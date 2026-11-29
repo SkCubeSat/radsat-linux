@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Radsat Developers <dev@radsat.local>
+Date: Sat, 28 Nov 2026 22:45:00 -0600
+Subject: [PATCH] arm: bbb: honor ROM/SYSBOOT SD select in SPL and U-Boot
+
+Honor jumper/SYSBOOT: if ROM loaded from SD, keep SPL and Linux on SD.
+Normal cold boot stays eMMC-first. Do not override successful FRAM recovery.
+
+---
+--- a/board/ti/am335x/board.c
++++ b/board/ti/am335x/board.c
+@@ -584,6 +584,15 @@
+ 			setenv("bootpart", "0:2");
+ 			setenv("boot_targets", "legacy_mmc0");
+ 		}
++	} else if (gd->arch.omap_boot_device == BOOT_DEVICE_MMC1) {
++		/*
++		 * ROM/SYSBOOT selected SD (jumper). Prefer SD Linux even if
++		 * MRAM env still says legacy_mmc1. Do not saveenv.
++		 */
++		puts("RADSAT: ROM boot device SD; preferring SD Linux\n");
++		setenv("mmcdev", "0");
++		setenv("bootpart", "0:2");
++		setenv("boot_targets", "legacy_mmc0");
+ 	}
+ 	/*
+ 	 * Override a saved args_mmc. mmc0 is the SD slot, mmc1 is eMMC,
+@@ -785,8 +794,17 @@
+  */
+ void board_boot_order(u32 *spl_boot_list)
+ {
+-	spl_boot_list[0] = BOOT_DEVICE_MMC2;
+-	spl_boot_list[1] = BOOT_DEVICE_MMC1;
++	u32 bootdev = spl_boot_device();
++
++	if (bootdev == BOOT_DEVICE_MMC1) {
++		/* ROM loaded us from SD (jumper / SYSBOOT). */
++		spl_boot_list[0] = BOOT_DEVICE_MMC1;
++		spl_boot_list[1] = BOOT_DEVICE_MMC2;
++	} else {
++		/* Flight default: eMMC then SD fallback. */
++		spl_boot_list[0] = BOOT_DEVICE_MMC2;
++		spl_boot_list[1] = BOOT_DEVICE_MMC1;
++	}
+ }
+ 
+ int board_mmc_init(bd_t *bis)

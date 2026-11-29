@@ -1,0 +1,50 @@
+menuconfig BR2_PACKAGE_KUBOS_ANALOG_IC
+    bool "RADSAT Analog IC Service"
+    default n
+    select BR2_PACKAGE_HAS_KUBOS_ANALOG_IC
+    help
+        Include RADSAT Analog IC payload service.
+
+if BR2_PACKAGE_KUBOS_ANALOG_IC
+
+config BR2_KUBOS_ANALOG_IC_INIT_LVL
+    int "Service Run Level"
+    default 90
+    range 10 99
+    depends on BR2_PACKAGE_KUBOS_ANALOG_IC
+
+config BR2_KUBOS_ANALOG_IC_RESTART_COUNT
+    int "Service Restart Limit"
+    default 3
+    depends on BR2_PACKAGE_KUBOS_ANALOG_IC
+    depends on BR2_PACKAGE_MONIT
+
+config BR2_KUBOS_ANALOG_IC_RESTART_CYCLES
+    int "Service Restart Limit Timeframe"
+    default 10
+    depends on BR2_PACKAGE_KUBOS_ANALOG_IC
+    depends on BR2_PACKAGE_MONIT
+
+config BR2_KUBOS_ANALOG_IC_IP
+    string "Service IP Address"
+    default "127.0.0.1"
+    depends on BR2_PACKAGE_KUBOS_ANALOG_IC
+
+config BR2_KUBOS_ANALOG_IC_PORT
+    int "Service Port"
+    default 8002
+    depends on BR2_PACKAGE_KUBOS_ANALOG_IC
+
+config BR2_KUBOS_ANALOG_IC_BUS
+    string "I2C Bus"
+    default "/dev/i2c-1"
+    depends on BR2_PACKAGE_KUBOS_ANALOG_IC
+
+endif
+
+config BR2_PACKAGE_HAS_KUBOS_ANALOG_IC
+    bool
+
+config BR2_PACKAGE_PROVIDES_KUBOS_ANALOG_IC
+    string
+    default "kubos"

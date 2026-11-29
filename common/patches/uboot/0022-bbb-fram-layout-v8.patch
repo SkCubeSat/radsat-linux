@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Radsat Developers <dev@radsat.local>
+Date: Sat, 28 Nov 2026 22:00:00 -0600
+Subject: [PATCH] arm: bbb: FRAM layout v8 (RESERVED_KEYS=46)
+
+Match Software fram-service LAYOUT_VERSION=8. Recovery key IDs 8-16
+are unchanged from v7; layout header moves to offset 2944
+(46 * 2 * 32). Keys 42-45 are Linux-only (deploy/PCM counters).
+
+---
+--- a/common/fram_mission.c
++++ b/common/fram_mission.c
+@@ -24,9 +24,9 @@
+ #define FRAM_BOOT_POLICY_KEYS	6
+ #define FRAM_BOOT_DATA_END	(FRAM_BOOT_POLICY_KEYS * FRAM_SLOTS_PER_KEY * FRAM_RECORD_SIZE)
+ #define FRAM_LAYOUT_MAGIC	0x4D415246u	/* "FRAM" LE */
+-#define FRAM_LAYOUT_VERSION	7
++#define FRAM_LAYOUT_VERSION	8
+ #define FRAM_LAYOUT_VERSION_MIN	1
+-#define FRAM_LAYOUT_OFFSET	2688	/* RESERVED_KEYS=42 * 2 * 32 */
++#define FRAM_LAYOUT_OFFSET	2944	/* RESERVED_KEYS=46 * 2 * 32 */
+ #define FRAM_REC_MAGIC		0x4652
+ 
+ struct fram_key {

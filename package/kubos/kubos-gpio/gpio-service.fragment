@@ -1,0 +1,80 @@
+# Read-only GPIO observation. Never exports or drives pins.
+# Keep in sync with Software gpio-service/config.toml (LF only).
+[gpio-service]
+sysfs_root = "/sys/class/gpio"
+
+[[gpio-service.pins]]
+name = "VHF_DEPLOY_ENABLE"
+gpio = 117
+direction = "output"
+active = "high"
+
+[[gpio-service.pins]]
+name = "VHF_IS_DEPLOYED"
+gpio = 66
+direction = "input"
+active = "low"
+
+[[gpio-service.pins]]
+name = "UHF_DEPLOY_ENABLE"
+gpio = 115
+direction = "output"
+active = "high"
+
+[[gpio-service.pins]]
+name = "UHF_IS_DEPLOYED"
+gpio = 7
+direction = "input"
+active = "low"
+
+[[gpio-service.pins]]
+name = "SOLAR_PX_SENSE"
+gpio = 68
+direction = "input"
+active = "low"
+
+[[gpio-service.pins]]
+name = "SOLAR_NX_SENSE"
+gpio = 69
+direction = "input"
+active = "low"
+
+[[gpio-service.pins]]
+name = "GNSS_ENABLE"
+gpio = 46
+direction = "output"
+active = "low"
+
+[[gpio-service.pins]]
+name = "GNSS_RESET"
+gpio = 60
+direction = "output"
+active = "low"
+
+[[gpio-service.pins]]
+name = "SNN_ENABLE"
+gpio = 61
+direction = "output"
+active = "high"
+
+[[gpio-service.pins]]
+name = "SNN_RESET"
+gpio = 48
+direction = "output"
+active = "low"
+
+[[gpio-service.pins]]
+name = "CNN_BOOT"
+gpio = 67
+direction = "output"
+active = "high"
+
+[[gpio-service.pins]]
+name = "ADCS_ENABLE"
+gpio = 47
+direction = "output"
+active = "low"
+
+[gpio-service.addr]
+ip = "127.0.0.1"
+port = 8095

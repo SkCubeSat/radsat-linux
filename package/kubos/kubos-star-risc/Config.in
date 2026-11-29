@@ -53,14 +53,14 @@ config BR2_KUBOS_STAR_RISC_PORT
 
 config BR2_KUBOS_STAR_RISC_UART_BUS
     string "UART Bus"
-    default "TBD"
+    default "/dev/ttyS1"
     depends on BR2_PACKAGE_KUBOS_STAR_RISC
     help
         Linux UART connected to the Star RISC payload. Wiring is TBD.
 
 config BR2_KUBOS_STAR_RISC_UART_BAUD
     int "UART Baud"
-    default 115200
+    default 230400
     depends on BR2_PACKAGE_KUBOS_STAR_RISC
     help
         UART baud rate for the Star RISC payload.

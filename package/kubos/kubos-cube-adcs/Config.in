@@ -46,7 +46,7 @@ config BR2_KUBOS_CUBE_ADCS_IP
 
 config BR2_KUBOS_CUBE_ADCS_PORT
     int "Service Port"
-    default 8094
+    default 8067
     depends on BR2_PACKAGE_KUBOS_CUBE_ADCS
     help
         The port which the service should use to receive GraphQL requests
@@ -81,7 +81,7 @@ config BR2_KUBOS_CUBE_ADCS_DESTINATION_ADDRESS
 
 config BR2_KUBOS_CUBE_ADCS_TIMEOUT_MS
     int "Timeout Milliseconds"
-    default 5000
+    default 15000
     depends on BR2_PACKAGE_KUBOS_CUBE_ADCS
     help
         Request/response timeout in milliseconds.

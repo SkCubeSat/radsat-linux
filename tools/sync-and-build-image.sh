@@ -60,11 +60,26 @@ sync_one tools/package-kpack-phases.sh
 sync_one common/overlay/sbin/flush-filesystems
 sync_one common/overlay/sbin/reboot
 
-# FRAM / MRAM packaging (init order + reconcile_on_start)
+# FRAM / MRAM / new flight services
+sync_one package/kubos/Config.in
 sync_one package/kubos/kubos-fram/Config.in
 sync_one package/kubos/kubos-fram/kubos-fram.mk
 sync_one package/kubos/kubos-mram/Config.in
 sync_one package/kubos/kubos-mram/kubos-mram.mk
+sync_one package/kubos/kubos-gpio/Config.in
+sync_one package/kubos/kubos-gpio/kubos-gpio.mk
+sync_one package/kubos/kubos-gpio/kubos-gpio
+sync_one package/kubos/kubos-gpio/gpio-service.fragment
+sync_one package/kubos/kubos-cnn/Config.in
+sync_one package/kubos/kubos-cnn/kubos-cnn.mk
+sync_one package/kubos/kubos-cnn/kubos-cnn
+sync_one package/kubos/kubos-analog-ic/Config.in
+sync_one package/kubos/kubos-analog-ic/kubos-analog-ic.mk
+sync_one package/kubos/kubos-analog-ic/kubos-analog-ic
+sync_one package/kubos/kubos-novatel-oem7/Config.in
+sync_one package/kubos/kubos-novatel-oem7/kubos-novatel-oem7.mk
+sync_one package/kubos/kubos-novatel-oem7/kubos-novatel-oem7
+
 
 # U-Boot patches (baud, env, announce, SPL dual u-boot, DFU dual uboot).
 rm -f "$DST/common/patches/uboot/0001-bbb-console-500000.patch"
@@ -89,14 +104,45 @@ sync_one common/patches/uboot/0018-bbb-fram-restore-resume.patch
 sync_one common/patches/uboot/0019-bbb-fram-virgin-failopen.patch
 sync_one common/patches/uboot/0020-bbb-fram-boot-count-v6.patch
 sync_one common/patches/uboot/0021-bbb-root-by-mmc-host.patch
+sync_one common/patches/uboot/0022-bbb-fram-layout-v8.patch
+sync_one common/patches/uboot/0023-bbb-honor-sysboot-sd-select.patch
+sync_one package/kubos/kubos.mk
+sync_one package/kubos/kubos-comms/comms-services
+# flight-kubos-config.toml is intentionally NOT in this repo (secrets / flight TOML)
+sync_one package/kubos/kubos-clyde-3g-eps/kubos-clyde-3g-eps.mk
+sync_one package/kubos/kubos-cube-adcs/kubos-cube-adcs.mk
+sync_one package/kubos/kubos-cube-adcs/Config.in
+sync_one package/kubos/kubos-snn/kubos-snn.mk
+sync_one package/kubos/kubos-core/kubos-core-file-transfer/kubos-core-file-transfer.mk
+sync_one package/kubos/kubos-core/kubos-core-file-transfer/Config.in
+sync_one package/kubos/kubos-fram/kubos-fram.mk
+sync_one package/kubos/kubos-mram/kubos-mram.mk
+sync_one package/kubos/kubos-star-risc/kubos-star-risc.mk
+sync_one package/kubos/kubos-star-risc/Config.in
+sync_one package/kubos/kubos-dosimeter/kubos-dosimeter.mk
+sync_one package/kubos/kubos-dosimeter/Config.in
+sync_one package/kubos/kubos-cnn/kubos-cnn.mk
+sync_one package/kubos/kubos-novatel-oem7/Config.in
+sync_one package/kubos/kubos-core/kubos-core-app-service/kubos-core-app-service.mk
+sync_one package/kubos/kubos-core/kubos-core-scheduler/kubos-core-scheduler.mk
+sync_one package/kubos/kubos-core/kubos-core-telemetry-db/kubos-core-telemetry-db.mk
+sync_one package/kubos/kubos-core/kubos-core-shell/kubos-core-shell.mk
+sync_one package/kubos/kubos-monitor/kubos-monitor.mk
 sync_one common/patches/linux/0006-arm-omap-am33xx-watchdog-restart.patch
 sync_one common/patches/linux/0007-i2c-omap-force-restart.patch
 sync_one common/patches/linux/0008-watchdog-quiet-restart-nowayout.patch
 sync_one common/patches/linux/0009-mmc-block-name-by-host-index.patch
 sync_one board/kubos/beaglebone-black/overlay/etc/init.d/S92radsat-boot-stamp
 sync_one board/kubos/beaglebone-black/overlay/etc/radsat-image-id
+sync_one common/overlay/etc/init.d/rcS
+sync_one common/overlay/etc/init.d/rcK
+sync_one board/kubos/beaglebone-black/beaglebone-black.dts
 sync_one deploy/FRAM_FLAGS.md
+sync_one deploy/FRAM_MIGRATE_V8.md
+sync_one deploy/NEXT_BUILD.md
+sync_one deploy/TRANSCEIVER_OBC_RESET.md
 sync_one deploy/kpack-phases/PHASES.txt
+
 
 chmod +x "$DST/board/kubos/beaglebone-black/overlay/sbin/monit-respawn"
 chmod +x "$DST/board/kubos/beaglebone-black/overlay/sbin/ensure-system-log"

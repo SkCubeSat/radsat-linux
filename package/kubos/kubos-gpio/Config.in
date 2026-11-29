@@ -1,0 +1,56 @@
+menuconfig BR2_PACKAGE_KUBOS_GPIO
+    bool "RADSAT GPIO Service (read-only)"
+    default n
+    select BR2_PACKAGE_HAS_KUBOS_GPIO
+    help
+        Include RADSAT read-only GPIO observation service.
+
+if BR2_PACKAGE_KUBOS_GPIO
+
+config BR2_KUBOS_GPIO_INIT_LVL
+    int "Service Run Level"
+    default 85
+    range 10 99
+    depends on BR2_PACKAGE_KUBOS_GPIO
+    help
+        The initialization priority level of the GPIO service.
+        The lower the number, the earlier the service is initialized.
+
+config BR2_KUBOS_GPIO_RESTART_COUNT
+    int "Service Restart Limit"
+    default 3
+    depends on BR2_PACKAGE_KUBOS_GPIO
+    depends on BR2_PACKAGE_MONIT
+    help
+        Max restarts within BR2_KUBOS_GPIO_RESTART_CYCLES Monit cycles.
+
+config BR2_KUBOS_GPIO_RESTART_CYCLES
+    int "Service Restart Limit Timeframe"
+    default 10
+    depends on BR2_PACKAGE_KUBOS_GPIO
+    depends on BR2_PACKAGE_MONIT
+    help
+        Monit cycles for the restart limit window (cycle is ~60s).
+
+config BR2_KUBOS_GPIO_IP
+    string "Service IP Address"
+    default "127.0.0.1"
+    depends on BR2_PACKAGE_KUBOS_GPIO
+    help
+        GraphQL listen IP for gpio-service.
+
+config BR2_KUBOS_GPIO_PORT
+    int "Service Port"
+    default 8095
+    depends on BR2_PACKAGE_KUBOS_GPIO
+    help
+        GraphQL listen port for gpio-service.
+
+endif
+
+config BR2_PACKAGE_HAS_KUBOS_GPIO
+    bool
+
+config BR2_PACKAGE_PROVIDES_KUBOS_GPIO
+    string
+    default "kubos"

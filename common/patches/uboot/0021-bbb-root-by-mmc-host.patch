@@ -22,7 +22,7 @@ boot so an old env cannot put PARTUUID back on the command line.
 diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -583,6 +583,14 @@ int board_late_init(void)
+@@ -583,6 +583,13 @@ int board_late_init(void)
  			setenv("boot_targets", "legacy_mmc0");
  		}
  	}

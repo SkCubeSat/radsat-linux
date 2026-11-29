@@ -76,10 +76,11 @@ define KUBOS_INSTALL_TARGET_CMDS
 endef
 
 define KUBOS_CREATE_CONFIG
-	# A fragment with no trailing newline would glue the next header onto its
-	# last line, and every service then refuses the whole file.
+	# Assemble /etc/kubos-config.toml from staging fragments (incl. release
+	# uplink_crypto / AES / NMP values from package/kubos/kubos-comms).
 	rm -f $(KUBOS_CONFIG_FILE)
 	for fragment in $(KUBOS_CONFIG_FRAGMENT_DIR)/*; do \
+		[ -f "$$fragment" ] || continue; \
 		cat "$$fragment"; \
 		echo; \
 	done > $(KUBOS_CONFIG_FILE)

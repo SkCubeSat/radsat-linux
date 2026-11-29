@@ -25,6 +25,9 @@ define FILE_TRANSFER_INSTALL_STAGING_CMDS
 	echo 'storage_dir = ${BR2_KUBOS_CORE_FILE_TRANSFER_STORAGE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
 	echo 'timeout = ${BR2_KUBOS_CORE_FILE_TRANSFER_TIMEOUT}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
 	echo 'chunk_size = ${BR2_KUBOS_CORE_FILE_TRANSFER_CHUNK_SIZE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
+	echo 'transfer_chunk_size = ${BR2_KUBOS_CORE_FILE_TRANSFER_CHUNK_SIZE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
+	echo 'max_chunks_transmit = 1' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
+	echo 'inter_chunk_delay = 5' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
 	echo 'hold_count = ${BR2_KUBOS_CORE_FILE_TRANSFER_HOLD_COUNT}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
 	echo 'downlink_ip = ${BR2_KUBOS_CORE_FILE_TRANSFER_DOWNLINK_IP}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service
 	echo -e 'downlink_port = ${BR2_KUBOS_CORE_FILE_TRANSFER_DOWNLINK_PORT}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/file-service

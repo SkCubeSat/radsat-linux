@@ -1,0 +1,55 @@
+menuconfig BR2_PACKAGE_KUBOS_CNN
+    bool "RADSAT CNN Service"
+    default n
+    select BR2_PACKAGE_HAS_KUBOS_CNN
+    help
+        Include RADSAT CNN payload service.
+
+if BR2_PACKAGE_KUBOS_CNN
+
+config BR2_KUBOS_CNN_INIT_LVL
+    int "Service Run Level"
+    default 90
+    range 10 99
+    depends on BR2_PACKAGE_KUBOS_CNN
+
+config BR2_KUBOS_CNN_RESTART_COUNT
+    int "Service Restart Limit"
+    default 3
+    depends on BR2_PACKAGE_KUBOS_CNN
+    depends on BR2_PACKAGE_MONIT
+
+config BR2_KUBOS_CNN_RESTART_CYCLES
+    int "Service Restart Limit Timeframe"
+    default 10
+    depends on BR2_PACKAGE_KUBOS_CNN
+    depends on BR2_PACKAGE_MONIT
+
+config BR2_KUBOS_CNN_IP
+    string "Service IP Address"
+    default "127.0.0.1"
+    depends on BR2_PACKAGE_KUBOS_CNN
+
+config BR2_KUBOS_CNN_PORT
+    int "Service Port"
+    default 8094
+    depends on BR2_PACKAGE_KUBOS_CNN
+
+config BR2_KUBOS_CNN_UART_BUS
+    string "UART Bus"
+    default "/dev/ttyS2"
+    depends on BR2_PACKAGE_KUBOS_CNN
+
+config BR2_KUBOS_CNN_UART_BAUD
+    int "UART Baud"
+    default 115200
+    depends on BR2_PACKAGE_KUBOS_CNN
+
+endif
+
+config BR2_PACKAGE_HAS_KUBOS_CNN
+    bool
+
+config BR2_PACKAGE_PROVIDES_KUBOS_CNN
+    string
+    default "kubos"

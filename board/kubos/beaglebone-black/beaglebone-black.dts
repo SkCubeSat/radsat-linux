@@ -32,47 +32,75 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&clkout2_pin &satellite_gpio_pins>;
 
-	/* Satellite Mission GPIO Configuration */
+	/*
+	 * CSKB mission GPIO pinmux (mode 7).
+	 * Boot drive strength is weak until userspace claims the line:
+	 *   Output+0 → PULLDOWN, Output+1 → PULLUP, Input → PULLUP.
+	 * Do not gpio-hog these — flight software exports them via sysfs.
+	 *
+	 * CSKB     Function                         Linux#  BBB     Dir     Boot
+	 * H1 P5    VHF Antenna Deploying            117     P9.25   Out     0
+	 * H1 P6    VHF Antenna is Deployed           66     P8.7    In      N/A
+	 * H1 P7    UHF Antenna Deploying            115     P9.27   Out     0
+	 * H1 P8    UHF Antenna deployed               7     P9.42   In      N/A
+	 * H1 P45   X+ Solar Panel Serial Out         68     P8.10   In      N/A
+	 * H1 P46   X- Solar Panel Serial Out         69     P8.9    In      N/A
+	 * H1 P47   GNSS Enable                       46     P8.16   Out     1
+	 * H1 P48   SNN Enable                        61     P8.26   Out     1
+	 * H1 P49   CNN Boot                          67     P8.8    Out     1
+	 * H1 P50   GNSS Reset                        60     P9.12   Out     1
+	 * H1 P51   SNN Reset                         48     P9.15   Out     1
+	 * H1 P52   Transceiver reboot req (1 kHz×1s) 49     P9.23   In      N/A
+	 * H2 P18   ADCS Enable                       47     P8.15   Out     1
+	 *
+	 * H1 P52: 1 kHz square wave for 1 s means “reboot OBC” while Linux
+	 * is healthy. EPS WDT (~4 min) covers lockups — this pin need not
+	 * work after a hard LOCKUP. Do not wire the burst to SYS_RESETn.
+	 * See deploy/TRANSCEIVER_OBC_RESET.md.
+	 */
 	satellite_gpio_pins: pinmux_satellite_gpio_pins {
 		pinctrl-single,pins = <
-			/* GPIO 1: P9.25 (MCASP0_AHCLKX -> gpio3_21) - VHF Serial In, Output, PDR */
-			0x1ac (PIN_OUTPUT_PULLDOWN | MUX_MODE7)
+			/* H1 P5  GPIO_117 gpio3_21 P9.25 — VHF Antenna Deploying, Out 0 */
+			0x1ac (PIN_OUTPUT_PULLDOWN | MUX_MODE7) /* MCASP0_AHCLKX */
 
-			/* GPIO 2: P8.7  (GPMC_ADVN_ALE -> gpio2_2)  - VHF Serial Out, Input, PUR */
-			0x090 (PIN_INPUT_PULLUP    | MUX_MODE7)
+			/* H1 P6  GPIO_66  gpio2_2  P8.7  — VHF Antenna is Deployed, In */
+			0x090 (PIN_INPUT_PULLUP    | MUX_MODE7) /* GPMC_ADVN_ALE */
 
-			/* GPIO 3: P9.27 (MCASP0_FSR    -> gpio3_19) - UHF Serial In, Output, PDR */
-			0x1a4 (PIN_OUTPUT_PULLDOWN | MUX_MODE7)
+			/* H1 P7  GPIO_115 gpio3_19 P9.27 — UHF Antenna Deploying, Out 0 */
+			0x1a4 (PIN_OUTPUT_PULLDOWN | MUX_MODE7) /* MCASP0_FSR */
 
-			/* GPIO 4: P9.42 Ball C18 (ECAP0        -> gpio0_7)  - UHF Serial Out, Input, PUR */
-			0x164 (PIN_INPUT_PULLUP    | MUX_MODE7)
+			/* H1 P8  GPIO_7   gpio0_7  P9.42 ball C18 — UHF Antenna deployed, In */
+			0x164 (PIN_INPUT_PULLUP    | MUX_MODE7) /* ECAP0_IN_PWM0_OUT */
 
-			/* GPIO 4: P9.42 Ball B12 (MCASP0_ACLKR -> gpio3_18) - UHF Serial Out, Input, PUR */
-			0x1a0 (PIN_INPUT_PULLUP    | MUX_MODE7)
+			/* H1 P8 companion ball B12 (gpio3_18) — keep as GPIO In so McASP cannot drive it */
+			0x1a0 (PIN_INPUT_PULLUP    | MUX_MODE7) /* MCASP0_ACLKR */
 
-			/* GPIO 5: P8.10 (GPMC_WEN      -> gpio2_4)  - +X Solar Panel Serial Out, Input, PUR */
-			0x098 (PIN_INPUT_PULLUP    | MUX_MODE7)
+			/* H1 P45 GPIO_68  gpio2_4  P8.10 — X+ Solar Panel Serial Out, In */
+			0x098 (PIN_INPUT_PULLUP    | MUX_MODE7) /* GPMC_WEN */
 
-			/* GPIO 6: P8.9  (GPMC_BEN0_CLE -> gpio2_5)  - -X Solar Panel Serial Out, Input, PUR */
-			0x094 (PIN_INPUT_PULLUP    | MUX_MODE7)
+			/* H1 P46 GPIO_69  gpio2_5  P8.9  — X- Solar Panel Serial Out, In */
+			0x094 (PIN_INPUT_PULLUP    | MUX_MODE7) /* GPMC_BEN0_CLE */
 
-			/* GPIO 7: P8.16 (GPMC_AD14     -> gpio1_14) - GNSS Enable, Output, PUR */
-			0x038 (PIN_OUTPUT_PULLUP   | MUX_MODE7)
+			/* H1 P47 GPIO_46  gpio1_14 P8.16 — GNSS Enable, Out 1 */
+			0x038 (PIN_OUTPUT_PULLUP   | MUX_MODE7) /* GPMC_AD14 */
 
-			/* GPIO 8: P8.26 (GPMC_CSN0     -> gpio1_29) - SNN Enable, Output, PDR */
-			0x07c (PIN_OUTPUT_PULLDOWN | MUX_MODE7)
+			/* H1 P48 GPIO_61  gpio1_29 P8.26 — SNN Enable, Out 1 */
+			0x07c (PIN_OUTPUT_PULLUP   | MUX_MODE7) /* GPMC_CSN0 */
 
-			/* GPIO 9: P8.8  (GPMC_OEN_REN  -> gpio2_3)  - CNN Boot, Output, PUR */
-			0x08c (PIN_OUTPUT_PULLUP   | MUX_MODE7)
+			/* H1 P49 GPIO_67  gpio2_3  P8.8  — CNN Boot, Out 1 */
+			0x08c (PIN_OUTPUT_PULLUP   | MUX_MODE7) /* GPMC_OEN_REN */
 
-			/* GPIO 10: P9.12 (GPMC_BEN1 -> gpio1_28) - GNSS Reset, Output, PUR */
-			0x078 (PIN_OUTPUT_PULLUP   | MUX_MODE7)
+			/* H1 P50 GPIO_60  gpio1_28 P9.12 — GNSS Reset, Out 1 */
+			0x078 (PIN_OUTPUT_PULLUP   | MUX_MODE7) /* GPMC_BEN1 */
 
-			/* GPIO 11: P9.15 (GPMC_A0 -> gpio1_16) - SNN Reset, Output, PDR */
-			0x040 (PIN_OUTPUT_PULLDOWN | MUX_MODE7)
+			/* H1 P51 GPIO_48  gpio1_16 P9.15 — SNN Reset, Out 1 */
+			0x040 (PIN_OUTPUT_PULLUP   | MUX_MODE7) /* GPMC_A0 */
 
-			/* ADCS Enable: P8.15 (GPMC_AD15 -> gpio1_15) - ADCS Enable Control, Output, PUR */
-			0x03c (PIN_OUTPUT_PULLUP   | MUX_MODE7)
+			/* H1 P52 GPIO_49  gpio1_17 P9.23 — Transceiver reboot req (1 kHz×1 s), In */
+			0x044 (PIN_INPUT_PULLUP    | MUX_MODE7) /* GPMC_A1 */
+
+			/* H2 P18 GPIO_47  gpio1_15 P8.15 — ADCS Enable, Out 1 */
+			0x03c (PIN_OUTPUT_PULLUP   | MUX_MODE7) /* GPMC_AD15 */
 		>;
 	};
 
@@ -182,7 +210,7 @@
 };
 
 &uart3 {
-	/* Pad 0x164 is P9.42 and is hogged as the UHF serial GPIO. */
+	/* Pad 0x164 is P9.42 / GPIO_7 (UHF Antenna deployed). */
 	status = "disabled";
 };
 
@@ -202,7 +230,7 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&spi1_pins>;
 	ti,spi-num-cs = <1>;
-	/* gpio0_7 is P9.42 ball C18, claimed by the satellite GPIO hog. */
+	/* gpio0_7 is P9.42 ball C18 (UHF Antenna deployed); use gpio3_17 for SPI CS. */
 	cs-gpios = <&gpio3 17 0>;
 
 	status = "okay";

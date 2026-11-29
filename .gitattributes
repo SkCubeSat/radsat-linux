@@ -1,3 +1,10 @@
 * text=auto eol=lf
 *.itb binary
 *.img binary
+
+# Target-facing Kubos files must stay LF (BusyBox/shebang + TOML parsers)
+package/kubos/flight-kubos-config.toml text eol=lf
+package/kubos/**/comms-services text eol=lf
+package/kubos/**/*.fragment text eol=lf
+package/kubos/**/kubos-* text eol=lf
+package/kubos/**/pumpkin-* text eol=lf

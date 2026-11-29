@@ -22,7 +22,9 @@ define CLYDE_3G_EPS_INSTALL_STAGING_CMDS
 	echo 'ip = ${BR2_KUBOS_CLYDE_3G_EPS_IP}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
 	echo -e 'port = ${BR2_KUBOS_CLYDE_3G_EPS_PORT}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
 	echo '[clyde-3g-eps-service]' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
-	echo -e 'bus = ${BR2_KUBOS_CLYDE_3G_EPS_BUS}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
+	echo 'bus = ${BR2_KUBOS_CLYDE_3G_EPS_BUS}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
+	echo 'eps_address = 43' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
+	echo -e 'battery_address = 42\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/clyde-3g-eps-service
 endef
 
 # Install the application into the rootfs file system

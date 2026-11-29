@@ -22,10 +22,6 @@ define CUBE_ADCS_INSTALL_STAGING_CMDS
 	echo 'ip = ${BR2_KUBOS_CUBE_ADCS_IP}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 	echo -e 'port = ${BR2_KUBOS_CUBE_ADCS_PORT}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 	echo '[cube-adcs-service]' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
-	echo 'can_interface = ${BR2_KUBOS_CUBE_ADCS_CAN_INTERFACE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
-	echo 'can_bitrate = ${BR2_KUBOS_CUBE_ADCS_CAN_BITRATE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
-	echo 'source_address = ${BR2_KUBOS_CUBE_ADCS_SOURCE_ADDRESS}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
-	echo 'destination_address = ${BR2_KUBOS_CUBE_ADCS_DESTINATION_ADDRESS}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 	echo -e 'timeout_ms = ${BR2_KUBOS_CUBE_ADCS_TIMEOUT_MS}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 endef
 

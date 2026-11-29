@@ -1,0 +1,49 @@
+###############################################
+#
+# RADSAT GPIO Service (read-only)
+#
+###############################################
+
+KUBOS_GPIO_POST_BUILD_HOOKS += GPIO_BUILD_CMDS
+KUBOS_GPIO_INSTALL_STAGING = YES
+KUBOS_GPIO_POST_INSTALL_STAGING_HOOKS += GPIO_INSTALL_STAGING_CMDS
+KUBOS_GPIO_POST_INSTALL_TARGET_HOOKS += GPIO_INSTALL_TARGET_CMDS
+KUBOS_GPIO_POST_INSTALL_TARGET_HOOKS += GPIO_INSTALL_INIT_SYSV
+
+define GPIO_BUILD_CMDS
+	cd $(KUBOS_DIR) && \
+	PATH=$(PATH):~/.cargo/bin && \
+	$(KUBOS_CARGO_CROSS_ENV) cargo build --package gpio-service --target $(CARGO_TARGET) --release
+endef
+
+define GPIO_INSTALL_STAGING_CMDS
+	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/package/kubos/kubos-gpio/gpio-service.fragment \
+		$(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service
+	sed -i 's/^ip = .*/ip = ${BR2_KUBOS_GPIO_IP}/' $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service
+	sed -i 's/^port = .*/port = ${BR2_KUBOS_GPIO_PORT}/' $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service
+endef
+
+define GPIO_INSTALL_TARGET_CMDS
+	mkdir -p $(TARGET_DIR)/usr/sbin
+	PATH=$(PATH):~/.cargo/bin:$(HOST_DIR)/bin && \
+	$(TARGET_STRIP) $(KUBOS_CARGO_OUTPUT_DIR)/gpio-service
+	$(INSTALL) -D -m 0755 $(KUBOS_CARGO_OUTPUT_DIR)/gpio-service \
+		$(TARGET_DIR)/usr/sbin
+
+	echo 'CHECK PROCESS kubos-gpio PIDFILE /var/run/gpio-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
+	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_GPIO_INIT_LVL}kubos-gpio start"' >> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
+	echo '	IF ${BR2_KUBOS_GPIO_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_GPIO_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	>> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
+endef
+
+define GPIO_INSTALL_INIT_SYSV
+	$(INSTALL) -D -m 0755 $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/package/kubos/kubos-gpio/kubos-gpio \
+		$(TARGET_DIR)/etc/init.d/S$(BR2_KUBOS_GPIO_INIT_LVL)kubos-gpio
+endef
+
+kubos-gpio-cargoclean: kubos-gpio-dirclean
+	cd $(KUBOS_DIR) && \
+	PATH=$(PATH):~/.cargo/bin && \
+	cargo clean --package gpio-service
+
+$(eval $(virtual-package))
