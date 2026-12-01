@@ -6,17 +6,75 @@
 # (mmc0 = SD, mmc1 = eMMC), but the root device is the one reliable handle:
 # its p3 is /envar, and p4 is whichever mount the image's fstab names.
 #
+# Kernel often shows "/" as /dev/root — resolve via cmdline root= before
+# giving up (otherwise /home stays on the tiny rootfs and fills it).
+#
 # Optional aux-sd (disk signature 0x41555820) supplies /upgrade and
 # /home/microsd when that card is present.
 set +e
 
-root=$(awk '$2 == "/" { print $1; exit }' /proc/mounts)
+basename() {
+	_b=$1
+	_b=${_b%/}
+	[ -n "$_b" ] || { echo "/"; return 0; }
+	echo "${_b##*/}"
+}
+
+# MBR disk signature at offset 440 as little-endian 8 hex digits (PARTUUID prefix).
+mbr_sig_le() {
+	_raw=$(dd if="$1" bs=1 skip=440 count=4 2>/dev/null | hexdump -v -e '1/1 "%02x"')
+	echo "$_raw" | sed -n 's/^\(..\)\(..\)\(..\)\(..\)$/\4\3\2\1/p'
+}
+
+resolve_root_dev() {
+	_src=$(awk '$2 == "/" { print $1; exit }' /proc/mounts)
+	case "$_src" in
+		/dev/mmcblk*p*)
+			echo "$_src"
+			return 0
+			;;
+	esac
+
+	# /dev/root or similar — use cmdline.
+	if [ -r /proc/cmdline ]; then
+		_dev=$(sed -n 's/.*root=\(\/dev\/mmcblk[0-9][^ ]*\).*/\1/p' /proc/cmdline)
+		case "$_dev" in
+			/dev/mmcblk*p*)
+				echo "$_dev"
+				return 0
+				;;
+		esac
+
+		_partuuid=$(sed -n 's/.*root=PARTUUID=\([^ ]*\).*/\1/p' /proc/cmdline)
+		if [ -n "$_partuuid" ]; then
+			_sig=$(echo "$_partuuid" | sed 's/-.*//' | tr 'A-F' 'a-f')
+			_partn=${_partuuid#*-}
+			_partn=$((0x${_partn}))
+			for _b in /sys/block/mmcblk*; do
+				[ -d "$_b" ] || continue
+				_d=$(basename "$_b")
+				case "$_d" in
+					*boot*|*rpmb*) continue ;;
+				esac
+				_raw=$(mbr_sig_le "/dev/$_d")
+				[ "$_raw" = "$_sig" ] || continue
+				echo "/dev/${_d}p${_partn}"
+				return 0
+			done
+		fi
+	fi
+
+	echo "$_src"
+}
+
+root=$(resolve_root_dev)
+echo "mount-root-parts: root is '${root:-unknown}'"
 case "$root" in
 /dev/mmcblk*p*)
 	base=${root%p*}
 	;;
 *)
-	echo "mount-root-parts: root is '${root:-unknown}'"
+	echo "mount-root-parts: cannot resolve mmc root; /home /envar not mounted"
 	exit 0
 	;;
 esac
@@ -34,6 +92,22 @@ mount_one() {
 	fi
 }
 
+# Minimal user dirs on p4. Log tree is owned by ensure-system-log (next inittab).
+ensure_home_skel() {
+	awk '$2 == "/home" { found = 1 } END { exit !found }' /proc/mounts || return 0
+
+	mkdir -p /home/system/log /home/system/kubos /home/kubos /home/microsd
+	chmod 755 /home/system /home/system/log /home/system/kubos 2>/dev/null
+
+	if grep -q '^kubos:' /etc/passwd 2>/dev/null; then
+		chown kubos:users /home/kubos 2>/dev/null || true
+	fi
+	if grep -q '^system:' /etc/passwd 2>/dev/null; then
+		chown system:users /home/system /home/system/log /home/system/kubos 2>/dev/null || true
+	fi
+	echo "mount-root-parts: ensured /home/{system,kubos,microsd} dirs"
+}
+
 # p3 is /envar on both the lab image and the flight image.
 mount_one "${base}p3" /envar
 
@@ -45,7 +119,13 @@ if grep -q 'root-disk p4 /home' /etc/fstab 2>/dev/null \
 	mount_one "${base}p4" /home
 elif grep -q 'root-disk p4 /upgrade' /etc/fstab 2>/dev/null; then
 	mount_one "${base}p4" /upgrade
+else
+	# Lab images comment the PARTUUID lines but still expect p4 on /home.
+	# Prefer mounting /home whenever p4 exists (avoids filling the 512M rootfs).
+	mount_one "${base}p4" /home
 fi
+
+ensure_home_skel
 
 # Aux card: signature bytes are little-endian 0x41555820.
 for _disk in /dev/mmcblk[0-9]; do

@@ -1,32 +1,25 @@
 #!/bin/sh
+# Rotate a single file under /var/log (symlink to /home/system/log).
+# Usage: log-rotate.sh <basename>   e.g.  log-rotate.sh monit.log
 #
-# Copyright (C) 2018 Kubos Corporation
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
-# Rotate log files
+# Canonical path for monit/rsyslog: /etc/kubos/log-rotate.sh
+set +e
 
-# Maximum number of archive files to maintain for any particular log file
+NAME=$1
+[ -n "$NAME" ] || exit 1
+
+LOGDIR=/var/log
 MAX_COUNT=9
 
-# Check how many archive files we have for this log
-ARCHIVE_COUNT=$(find /var/log/ -maxdepth 1 -name "$1.*" | wc -l)
-
-# If at the max limit, delete the oldest one
-if [[ ${ARCHIVE_COUNT} -ge ${MAX_COUNT} ]]
-then
-        OLDEST=$(find /var/log/ -maxdepth 1 -name "$1.*" | sort -r | tail -n1)
-        rm -rf "$OLDEST"
+# BusyBox: no GNU sort -h; keep archives capped.
+ARCHIVE_COUNT=$(find "$LOGDIR"/ -maxdepth 1 -name "$NAME.*" 2>/dev/null | wc -l)
+if [ "$ARCHIVE_COUNT" -ge "$MAX_COUNT" ]; then
+	OLDEST=$(find "$LOGDIR"/ -maxdepth 1 -name "$NAME.*" 2>/dev/null | sort | sed -n '1p')
+	[ -n "$OLDEST" ] && rm -f "$OLDEST"
 fi
-# Move current log file to new archive file
-mv -f /var/log/$1 /var/log/$1.$(date +%Y.%m.%d-%H.%M.%S)
+
+if [ -f "$LOGDIR/$NAME" ]; then
+	mv -f "$LOGDIR/$NAME" "$LOGDIR/$NAME.$(date +%Y.%m.%d-%H.%M.%S)"
+fi
+touch "$LOGDIR/$NAME"
+exit 0

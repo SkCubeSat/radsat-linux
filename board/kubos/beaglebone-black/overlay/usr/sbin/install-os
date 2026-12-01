@@ -594,6 +594,7 @@ do_sd_to_emmc() {
     sync
     command -v partx >/dev/null 2>&1 && partx -u "$EMMC" 2>/dev/null
     # Partition table still describes p4; format a fresh empty /home.
+    # Seed /home/system/log (+ log-rotate) so /var/log symlink works on first eMMC boot.
     if [ -b "${EMMC}p4" ] || [ "$FULL_SPAN" -gt "$SPAN" ]; then
         echo "OS Install: Creating fresh ext4 on ${EMMC}p4 (/home)"
         i=0
@@ -602,7 +603,28 @@ do_sd_to_emmc() {
             i=$((i + 1))
         done
         if [ -b "${EMMC}p4" ]; then
-            mkfs.ext4 -F "${EMMC}p4" || echo "install-os: mkfs ${EMMC}p4 failed (boot anyway, fix /home later)" >&2
+            if mkfs.ext4 -F "${EMMC}p4"; then
+                _hp=/tmp/install-os-home
+                mkdir -p "$_hp"
+                umount "$_hp" 2>/dev/null || true
+                if mount -t ext4 "${EMMC}p4" "$_hp"; then
+                    mkdir -p "$_hp/system/log" "$_hp/system/kubos" "$_hp/kubos" "$_hp/microsd"
+                    if [ -f /etc/kubos/log-rotate.sh ]; then
+                        cp -a /etc/kubos/log-rotate.sh "$_hp/system/kubos/log-rotate.sh"
+                    else
+                        printf '%s\n' '#!/bin/sh' 'exit 0' > "$_hp/system/kubos/log-rotate.sh"
+                    fi
+                    chmod 755 "$_hp/system" "$_hp/system/log" "$_hp/system/kubos" \
+                        "$_hp/system/kubos/log-rotate.sh"
+                    touch "$_hp/system/log/messages" "$_hp/system/log/monit.log"
+                    umount "$_hp" 2>/dev/null || true
+                    echo "OS Install: seeded /home/system/{log,kubos} on eMMC p4"
+                else
+                    echo "install-os: could not mount ${EMMC}p4 to seed /home skel" >&2
+                fi
+            else
+                echo "install-os: mkfs ${EMMC}p4 failed (boot anyway, fix /home later)" >&2
+            fi
         else
             echo "install-os: ${EMMC}p4 not visible yet; reboot into eMMC then mkfs.ext4 ${EMMC}p4 if /home fails" >&2
         fi

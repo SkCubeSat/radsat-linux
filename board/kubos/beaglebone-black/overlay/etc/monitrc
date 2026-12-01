@@ -11,10 +11,10 @@ SET PIDFILE /var/run/monit.pid
 # services which previously failed too many times after a system reboot
 SET STATEFILE /tmp/monit.state
 
-# /var/log is ensured by /sbin/ensure-system-log before monit starts
+# All logs live under /var/log (-> /home/system/log). ensure-system-log sets that up.
 SET LOGFILE /var/log/monit.log
 CHECK FILE monit PATH /var/log/monit.log
-    IF SIZE > 1 MB THEN EXEC "/home/system/kubos/log-rotate.sh monit.log"
+    IF SIZE > 1 MB THEN EXEC "/etc/kubos/log-rotate.sh monit.log"
 
 # Enable the HTTP connection so that we can use Monit's CLI to collect status information
 SET HTTPD PORT 7000

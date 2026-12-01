@@ -1,22 +1,52 @@
 #!/bin/sh
-# /var/log is a symlink to /home/system/log (persists on the /home partition).
-# After /home is mounted, create the target (and optional monit.d). If /home is
-# unavailable, fall back to a tmpfs log dir so monit/rsyslog can still start.
-set -e
-if mkdir -p /home/system/log /home/system/etc/monit.d /home/system/kubos 2>/dev/null \
-	&& [ -d /home/system/log ]; then
-	# Repair symlink if something replaced it
-	if [ ! -L /var/log ] || [ "$(readlink /var/log)" != "/home/system/log" ]; then
-		rm -rf /var/log
-		ln -s /home/system/log /var/log
+# Single log tree policy:
+#   data:   /home/system/log   (on the /home partition — p4)
+#   access: /var/log -> /home/system/log
+#   rotate: /etc/kubos/log-rotate.sh  (on rootfs; never depends on /home)
+#
+# Runs after mount-root-parts. If /home is missing/full, fall back to tmpfs
+# so monit/rsyslog can still start (logs are then non-persistent).
+set +e
+
+LOG_HOME=/home/system/log
+LOG_FALLBACK=/tmp/system-log
+
+ensure_symlink() {
+	_target=$1
+	if [ -L /var/log ] && [ "$(readlink /var/log 2>/dev/null)" = "$_target" ]; then
+		return 0
 	fi
-	# Seed log-rotate helper onto /home if the partition is empty
-	if [ ! -f /home/system/kubos/log-rotate.sh ] && [ -f /etc/kubos/log-rotate.sh ]; then
-		cp /etc/kubos/log-rotate.sh /home/system/kubos/log-rotate.sh
-		chmod +x /home/system/kubos/log-rotate.sh
+	# If /var/log is a real directory with content, do not destroy it blindly.
+	if [ -d /var/log ] && [ ! -L /var/log ]; then
+		mkdir -p "$_target"
+		# best-effort migrate then replace
+		cp -a /var/log/. "$_target/" 2>/dev/null || true
 	fi
+	rm -rf /var/log
+	ln -s "$_target" /var/log
+}
+
+# Prefer persistent /home when it is a real mount (or at least writable).
+if mkdir -p "$LOG_HOME" /home/system/kubos /home/system/etc/monit.d 2>/dev/null \
+	&& [ -d "$LOG_HOME" ] \
+	&& touch "$LOG_HOME/.writable" 2>/dev/null; then
+	rm -f "$LOG_HOME/.writable"
+	chmod 755 /home/system "$LOG_HOME" /home/system/kubos 2>/dev/null
+	ensure_symlink "$LOG_HOME"
+	touch "$LOG_HOME/messages" "$LOG_HOME/monit.log" 2>/dev/null
+	chmod 644 "$LOG_HOME/messages" "$LOG_HOME/monit.log" 2>/dev/null
+	# Optional: keep a copy of rotate on /home for operators poking around;
+	# monit/rsyslog use /etc/kubos/log-rotate.sh.
+	if [ -f /etc/kubos/log-rotate.sh ] && [ ! -f /home/system/kubos/log-rotate.sh ]; then
+		cp -a /etc/kubos/log-rotate.sh /home/system/kubos/log-rotate.sh
+		chmod 755 /home/system/kubos/log-rotate.sh
+	fi
+	echo "ensure-system-log: /var/log -> $LOG_HOME"
 	exit 0
 fi
-mkdir -p /tmp/system-log
-rm -rf /var/log
-ln -s /tmp/system-log /var/log
+
+mkdir -p "$LOG_FALLBACK"
+ensure_symlink "$LOG_FALLBACK"
+touch "$LOG_FALLBACK/messages" "$LOG_FALLBACK/monit.log" 2>/dev/null
+echo "ensure-system-log: /home unavailable; /var/log -> $LOG_FALLBACK (tmpfs)"
+exit 0

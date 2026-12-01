@@ -43,6 +43,7 @@ sync_one board/kubos/beaglebone-black/overlay/etc/init.d/S50dropbear
 sync_one board/kubos/beaglebone-black/overlay/sbin/monit-respawn
 sync_one board/kubos/beaglebone-black/overlay/sbin/ensure-system-log
 sync_one board/kubos/beaglebone-black/overlay/sbin/announce-boot-media
+sync_one board/kubos/beaglebone-black/overlay/sbin/mount-root-parts
 sync_one board/kubos/beaglebone-black/overlay/usr/sbin/install-os
 sync_one board/kubos/beaglebone-black/overlay/usr/sbin/fram-get
 sync_one board/kubos/beaglebone-black/overlay/usr/sbin/fram-set
@@ -147,6 +148,7 @@ sync_one deploy/kpack-phases/PHASES.txt
 chmod +x "$DST/board/kubos/beaglebone-black/overlay/sbin/monit-respawn"
 chmod +x "$DST/board/kubos/beaglebone-black/overlay/sbin/ensure-system-log"
 chmod +x "$DST/board/kubos/beaglebone-black/overlay/sbin/announce-boot-media"
+chmod +x "$DST/board/kubos/beaglebone-black/overlay/sbin/mount-root-parts"
 chmod +x "$DST/board/kubos/beaglebone-black/overlay/etc/kubos/log-rotate.sh"
 chmod +x "$DST/common/overlay/sbin/flush-filesystems"
 chmod +x "$DST/common/overlay/sbin/reboot"
