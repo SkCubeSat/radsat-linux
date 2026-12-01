@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Radsat Developers <dev@radsat.local>
+Date: Mon, 30 Nov 2026 18:10:00 -0600
+Subject: [PATCH] i2c: omap: harden oneshot IRQ storm recovery (post-0005)
+
+0005 acked ignored ready bits and added a stall/quiesce epilogue, but lab
+stress still soft-locked irq/162-4819c00 under slave-frameq uplink.
+
+Three holes remained:
+
+1. listen_slave re-armed full master iestate (XRDY|RRDY|...). On AM335x,
+   XRDY stays asserted while the TX FIFO is empty, so after STOP the level
+   line never drops and the oneshot thread re-enters forever.
+
+2. The stall counter only incremented on entry_pending & exit_pending, so
+   bouncing RRDY/XRDY/BF combinations reset it and never hit STALL_LIMIT.
+
+3. After quiesce/reset/listen, restore_saved_irqs re-enabled the pre-storm
+   IE mask and undid the recovery.
+
+Idle listen now arms AAS only; AAS in the hard IRQ enables data-ready.
+Stall counts any exit_pending. restore_saved_irqs is skipped after quiesce.
+Slave TX acks XRDY before DATA write; spurious XRDY during RX is masked.
+
+--- a/drivers/i2c/busses/i2c-omap.c
++++ b/drivers/i2c/busses/i2c-omap.c
+@@ -202,7 +202,7 @@
+ /* One invocation. A stuck bit must be masked before this is exceeded. */
+ #define OMAP_I2C_ISR_LIMIT		100
+ /* Returns in a row with the same status bit still latched. */
+-#define OMAP_I2C_STALL_LIMIT		8
++#define OMAP_I2C_STALL_LIMIT		4
+ 
+ /* Slave ISR doesn't support rev1 IP. */
+ #define OMAP_I2C_SLAVE_ENABLED		(IS_ENABLED(CONFIG_I2C_SLAVE) && \
+@@ -261,6 +261,9 @@
+ #endif
+ };
+ 
++static void omap_i2c_mask_irq_sources(struct omap_i2c_dev *omap, u16 mask);
++
++
+ static const u8 reg_map_ip_v1[] = {
+ 	[OMAP_I2C_REV_REG] = 0x00,
+ 	[OMAP_I2C_IE_REG] = 0x01,
+@@ -1112,13 +1115,23 @@
+ 	omap->aas = 0;
+ 	omap->idle = 1;
+ 
++	/*
++	 * Idle listen must NOT arm XRDY/RRDY from master iestate. On this IP
++	 * XRDY stays asserted when the TX FIFO is empty, so enabling it here
++	 * leaves the level IRQ high after STOP and the oneshot thread storms.
++	 * Arm data-ready only once AAS says we were addressed (hard IRQ).
++	 */
+ 	omap_i2c_disable_irqs(omap, OMAP_I2C_IE_AAS | OMAP_I2C_IE_BF |
+-			      OMAP_I2C_IE_ROVR | OMAP_I2C_IE_XUDF);
++			      OMAP_I2C_IE_ROVR | OMAP_I2C_IE_XUDF |
++			      OMAP_I2C_IE_XRDY | OMAP_I2C_IE_RRDY |
++			      OMAP_I2C_IE_XDR | OMAP_I2C_IE_RDR |
++			      OMAP_I2C_IE_ARDY | OMAP_I2C_IE_NACK |
++			      OMAP_I2C_IE_AL);
+ 	omap_i2c_write_reg(omap, OMAP_I2C_OA_REG, slave->addr);
+ 	omap_i2c_write_reg(omap, OMAP_I2C_CON_REG, con);
+ 	omap_i2c_clear_slave_state(omap);
+-	omap_i2c_enable_irqs(omap, omap->iestate | OMAP_I2C_IE_AAS |
+-			     OMAP_I2C_IE_ROVR | OMAP_I2C_IE_XUDF);
++	omap_i2c_enable_irqs(omap, OMAP_I2C_IE_AAS | OMAP_I2C_IE_ROVR |
++			     OMAP_I2C_IE_XUDF);
+ }
+ 
+ static void omap_i2c_prepare_master(struct omap_i2c_dev *omap)
+@@ -1161,6 +1174,11 @@
+ 				&value);
+ 	}
+ 
++	/*
++	 * Slave XRDY is an event: clear before writing the next byte, or the
++	 * next XRDY can be lost and the FIFO stalls with the line still hot.
++	 */
++	omap_i2c_ack_stat(omap, OMAP_I2C_STAT_XDR | OMAP_I2C_STAT_XRDY);
+ 	omap->irq_progress = 1;
+ 	omap_i2c_write_reg(omap, OMAP_I2C_DATA_REG, value);
+ }
+@@ -1236,9 +1254,22 @@
+ 		}
+ 
+ 		if (stat & (OMAP_I2C_STAT_XDR | OMAP_I2C_STAT_XRDY)) {
++			u16 tx_bits = stat & (OMAP_I2C_STAT_XDR | OMAP_I2C_STAT_XRDY);
++
++			/*
++			 * Prefer RX when both are set. Spurious XRDY during a
++			 * master-write is common once iestate armed both ready bits.
++			 */
++			if (stat & (OMAP_I2C_STAT_RRDY | OMAP_I2C_STAT_RDR)) {
++				omap_i2c_ack_stat(omap, tx_bits);
++				if (omap_i2c_read_reg(omap, OMAP_I2C_STAT_REG) & tx_bits)
++					omap_i2c_mask_irq_sources(omap, tx_bits);
++				continue;
++			}
++
+ 			omap_i2c_slave_read_processed(omap);
+-			omap_i2c_ack_stat(omap, OMAP_I2C_STAT_XDR |
+-						OMAP_I2C_STAT_XRDY);
++			if (omap_i2c_read_reg(omap, OMAP_I2C_STAT_REG) & tx_bits)
++				omap_i2c_mask_irq_sources(omap, tx_bits);
+ 			continue;
+ 		}
+ 
+@@ -1371,7 +1402,15 @@
+ 
+ #if OMAP_I2C_SLAVE_ENABLED
+ 	if (stat & OMAP_I2C_STAT_AAS) {
+-		omap_i2c_enable_irqs(omap, OMAP_I2C_IE_BF);
++		/*
++		 * listen_slave left data-ready masked. Enable both directions
++		 * plus BF; the thread picks RRDY (master-write) or XRDY
++		 * (master-read) and masks anything that will not clear.
++		 */
++		omap_i2c_enable_irqs(omap, OMAP_I2C_IE_BF |
++				     OMAP_I2C_IE_RRDY | OMAP_I2C_IE_RDR |
++				     OMAP_I2C_IE_XRDY | OMAP_I2C_IE_XDR |
++				     OMAP_I2C_IE_ARDY | OMAP_I2C_IE_NACK);
+ 		omap->aas = 1;
+ 	}
+ #endif
+@@ -1516,13 +1555,12 @@
+ 	struct omap_i2c_dev *omap = dev_id;
+ 	unsigned long flags;
+ 	u16 bits;
+-	u16 stat, ignored, saved_ie, entry_pending, exit_pending;
++	u16 stat, ignored, saved_ie, exit_pending;
+ 	int err = 0, count = 0, completed = 0, gave_up = 0;
+ 
+ 	spin_lock_irqsave(&omap->lock, flags);
+ 	omap->irq_progress = 0;
+ 	saved_ie = omap_i2c_read_reg(omap, OMAP_I2C_IE_REG);
+-	entry_pending = omap_i2c_pending_irq(omap);
+ #if OMAP_I2C_SLAVE_ENABLED
+ 	if (omap->aas) {
+ 		gave_up = omap_i2c_slave_event(omap);
+@@ -1702,10 +1740,15 @@
+ 	 * irq/N-4819c00.
+ 	 */
+ 	exit_pending = omap_i2c_pending_irq(omap);
+-	if (exit_pending & entry_pending) {
++	/*
++	 * Any non-zero pending on exit means the level line is still high when
++	 * irq_finalize_oneshot unmasks. Counting only entry&exit let bouncing
++	 * RRDY/XRDY/BF combinations reset the stall counter forever.
++	 */
++	if (exit_pending) {
+ 		if (omap->irq_stall < 250)
+ 			omap->irq_stall++;
+-		omap->irq_stall_stat = exit_pending & entry_pending;
++		omap->irq_stall_stat = exit_pending;
+ 	} else {
+ 		omap->irq_stall = 0;
+ 		omap->irq_stall_stat = 0;
+@@ -1717,9 +1760,14 @@
+ 		omap->cmd_err |= OMAP_I2C_STAT_AL;
+ 		if (!completed)
+ 			omap_i2c_complete_cmd(omap, OMAP_I2C_STAT_AL);
++		/*
++		 * listen_slave / __omap_i2c_init already programmed IE. Restoring
++		 * the pre-storm saved_ie re-arms XRDY and undoes the recovery.
++		 */
++	} else {
++		omap_i2c_restore_saved_irqs(omap, saved_ie);
+ 	}
+ 	omap->irq_progress = 0;
+-	omap_i2c_restore_saved_irqs(omap, saved_ie);
+ 	spin_unlock_irqrestore(&omap->lock, flags);
+ 
+ 	return IRQ_HANDLED;

@@ -8,25 +8,23 @@ so a hung flush still resets the SoC. The core "watchdog did not stop!"
 warning looks like a failure; skip it when we are already restarting.
 
 ---
-diff --git a/drivers/watchdog/watchdog_dev.c b/drivers/watchdog/watchdog_dev.c
 --- a/drivers/watchdog/watchdog_dev.c
 +++ b/drivers/watchdog/watchdog_dev.c
-@@ -20,6 +20,7 @@
- #include <linux/errno.h>	/* error codes */
- #include <linux/fs.h>		/* everything... */
- #include <linux/kernel.h>	/* printk() */
+@@ -36,6 +36,7 @@
+ #include <linux/types.h>	/* For standard types (like size_t) */
+ #include <linux/errno.h>	/* For the -ENODEV/... values */
+ #include <linux/kernel.h>	/* For printk/panic/... */
 +#include <linux/reboot.h>	/* system_state */
- #include <linux/kmod.h>		/* request_module() */
- #include <linux/kthread.h>	/* kthread_run / wake_up_process */
- #include <linux/miscdevice.h>	/* misc_register and friends */
-@@ -355,8 +356,10 @@ static int watchdog_release(struct inode *inode, struct file *file)
- 	 * make sure that a machine reboot happens.
- 	 */
- 	if (test_bit(WDOG_ACTIVE, &wdd->status)) {
--		pr_crit("watchdog%d: watchdog did not stop!\n", wdd->id);
-+		if (system_state != SYSTEM_RESTART)
-+			pr_crit("watchdog%d: watchdog did not stop!\n", wdd->id);
+ #include <linux/fs.h>		/* For file operations */
+ #include <linux/watchdog.h>	/* For watchdog specific items */
+ #include <linux/miscdevice.h>	/* For handling misc devices */
+@@ -481,7 +482,8 @@
+ 	/* If the watchdog was not stopped, send a keepalive ping */
+ 	if (err < 0) {
+ 		mutex_lock(&wdd->lock);
+-		if (!test_bit(WDOG_UNREGISTERED, &wdd->status))
++		if (!test_bit(WDOG_UNREGISTERED, &wdd->status) &&
++		    system_state != SYSTEM_RESTART)
+ 			dev_crit(wdd->dev, "watchdog did not stop!\n");
+ 		mutex_unlock(&wdd->lock);
  		watchdog_ping(wdd);
- 	}
- 
- 	/* make sure that /dev/watchdog can be re-opened */

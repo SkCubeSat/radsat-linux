@@ -129,10 +129,14 @@ sync_one package/kubos/kubos-core/kubos-core-scheduler/kubos-core-scheduler.mk
 sync_one package/kubos/kubos-core/kubos-core-telemetry-db/kubos-core-telemetry-db.mk
 sync_one package/kubos/kubos-core/kubos-core-shell/kubos-core-shell.mk
 sync_one package/kubos/kubos-monitor/kubos-monitor.mk
+sync_one common/patches/linux/0003-i2c-omap-add-slave-support-linux-4.4.patch
+sync_one common/patches/linux/0004-i2c-add-slave-frameq-backend.patch
+sync_one common/patches/linux/0005-i2c-omap-stop-irq-storm.patch
 sync_one common/patches/linux/0006-arm-omap-am33xx-watchdog-restart.patch
 sync_one common/patches/linux/0007-i2c-omap-force-restart.patch
 sync_one common/patches/linux/0008-watchdog-quiet-restart-nowayout.patch
 sync_one common/patches/linux/0009-mmc-block-name-by-host-index.patch
+sync_one common/patches/linux/0010-i2c-omap-irq-storm-harden.patch
 sync_one board/kubos/beaglebone-black/overlay/etc/init.d/S92radsat-boot-stamp
 sync_one board/kubos/beaglebone-black/overlay/etc/radsat-image-id
 sync_one common/overlay/etc/init.d/rcS
@@ -181,8 +185,13 @@ if [[ "${FORCE_BUSYBOX:-0}" == "1" ]]; then
   make O="$OUT" busybox-dirclean || true
 fi
 
-# Optional heavy cleans — set FORCE_UBOOT=1 / FORCE_KUBOS=1 to rebuild those.
+# Optional heavy cleans — set FORCE_UBOOT=1 / FORCE_KUBOS=1 / FORCE_LINUX=1.
 # Default FORCE_UBOOT=1 when dual-uboot patches change (caller may override).
+# FORCE_LINUX=1 re-extracts the kernel so common/patches/linux (incl. 0010 IRQ
+# storm harden) is applied cleanly; use when i2c-omap / other kernel patches change.
+if [[ -f "$OUT/force-linux-rebuild.flag" ]]; then
+  FORCE_LINUX=1
+fi
 if [[ "${FORCE_UBOOT:-1}" == "1" ]]; then
   [[ -d "$OUT/build/uboot-1.1.0" ]] && make O="$OUT" uboot-dirclean || true
 fi
@@ -203,6 +212,11 @@ fi
 # Fresh log for this run (avoid the waiter matching a prior BUILD_FAILED).
 : > "$LOG"
 echo "Starting full image build at $(date -Is)" | tee -a "$LOG"
+if [[ "${FORCE_LINUX:-0}" == "1" ]]; then
+  echo "FORCE_LINUX=1: linux-dirclean so 0003-0010 re-apply" | tee -a "$LOG"
+  make O="$OUT" linux-dirclean || true
+  rm -f "$OUT/force-linux-rebuild.flag"
+fi
 set +e
 make O="$OUT" -j"$(nproc)" 2>&1 | tee -a "$LOG"
 rc=${PIPESTATUS[0]}
@@ -254,6 +268,31 @@ if [[ ! -f "$OUT/images/kubos-linux.img" ]]; then
   echo "ERROR: kubos-linux.img was not produced" >&2
   ls -la "$OUT/images" >&2
   exit 1
+fi
+
+# Prove I2C storm patches landed in the kernel that went into the image.
+OMAP_C="$OUT/build/linux-4.4.23/drivers/i2c/busses/i2c-omap.c"
+OMAP_O="$OUT/build/linux-4.4.23/drivers/i2c/busses/i2c-omap.o"
+VMLINUX="$OUT/build/linux-4.4.23/vmlinux"
+if [[ -f "$OMAP_C" ]]; then
+  if ! grep -q 'Idle listen must NOT arm XRDY' "$OMAP_C"; then
+    echo "VERIFY_FAIL: 0010 missing from i2c-omap.c" | tee -a "$LOG"
+    exit 1
+  fi
+  echo "VERIFY: 0010 present in i2c-omap.c" | tee -a "$LOG"
+fi
+if [[ -f "$OMAP_O" ]]; then
+  if ! strings "$OMAP_O" | grep -Fq 'I2C IRQ stuck'; then
+    echo "VERIFY_FAIL: 0005 missing from i2c-omap.o" | tee -a "$LOG"
+    exit 1
+  fi
+  echo "VERIFY: 0005 present in i2c-omap.o" | tee -a "$LOG"
+elif [[ -f "$VMLINUX" ]]; then
+  if ! strings "$VMLINUX" | grep -Fq 'I2C IRQ stuck'; then
+    echo "VERIFY_FAIL: 0005 missing from vmlinux" | tee -a "$LOG"
+    exit 1
+  fi
+  echo "VERIFY: 0005 present in vmlinux" | tee -a "$LOG"
 fi
 
 gzip -c -9 "$OUT/images/kubos-linux.img" > "$OUT/images/kubos-linux.img.gz"

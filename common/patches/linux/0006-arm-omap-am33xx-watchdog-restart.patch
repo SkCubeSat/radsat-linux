@@ -17,7 +17,7 @@ diff --git a/arch/arm/mach-omap2/am33xx-restart.c b/arch/arm/mach-omap2/am33xx-r
 index abcd123..abcd124 100644
 --- a/arch/arm/mach-omap2/am33xx-restart.c
 +++ b/arch/arm/mach-omap2/am33xx-restart.c
-@@ -5,23 +5,118 @@
+@@ -5,23 +5,117 @@
   * it under the terms of the GNU General Public License version 2 as
   * published by the Free Software Foundation.
   */

@@ -9,6 +9,7 @@ max_num_handlers = 50
 downlink_ports = [14011]
 
 [comms-services.csp]
+# encryption keys shall never be included in this repo
 obc_node = 9
 uplink_packet_csp_port = 10
 uplink_sfp_csp_port = 12

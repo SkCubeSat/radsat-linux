@@ -13,18 +13,13 @@ Name the main block device from the host ("mmc0" -> mmcblk0,
 already allows to differ from the name index.
 
 ---
- drivers/mmc/card/block.c | 16 ++++++++++++++--
- 1 file changed, 14 insertions(+), 2 deletions(-)
-
-diff --git a/drivers/mmc/card/block.c b/drivers/mmc/card/block.c
 --- a/drivers/mmc/card/block.c
 +++ b/drivers/mmc/card/block.c
-@@ -2214,8 +2214,20 @@ static struct mmc_blk_data *mmc_blk_alloc_req(struct mmc_card *card,
+@@ -2214,7 +2214,20 @@
  	 * index anymore so we keep track of a name index.
  	 */
  	if (!subname) {
 -		md->name_idx = find_first_zero_bit(name_use, max_devices);
--		__set_bit(md->name_idx, name_use);
 +		const char *host = mmc_hostname(card->host);
 +		int host_idx = -1;
 +
@@ -39,7 +34,6 @@ diff --git a/drivers/mmc/card/block.c b/drivers/mmc/card/block.c
 +			ret = -ENOSPC;
 +			goto err_kfree;
 +		}
-+		__set_bit(md->name_idx, name_use);
+ 		__set_bit(md->name_idx, name_use);
  	} else
  		md->name_idx = ((struct mmc_blk_data *)
- 				dev_to_disk(parent)->private_data)->name_idx;

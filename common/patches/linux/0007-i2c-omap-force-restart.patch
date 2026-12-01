@@ -20,7 +20,7 @@ diff --git a/arch/arm/mach-omap2/am33xx-restart.c b/arch/arm/mach-omap2/am33xx-r
 index abcd123..abcd124 100644
 --- a/arch/arm/mach-omap2/am33xx-restart.c
 +++ b/arch/arm/mach-omap2/am33xx-restart.c
-@@ -103,20 +103,80 @@
+@@ -103,19 +103,80 @@
  	wdt_wait(base, WWPS_WSPR);
  }
  
@@ -104,7 +104,7 @@ index abcd123..abcd124 100644
 +		while (1)
 +			cpu_relax();
 +	}
- 	pr_emerg("am33xx: warm reset\n");
++	pr_emerg("am33xx: warm reset\n");
  	omap_prm_reset_system();
  }
 diff --git a/drivers/i2c/busses/i2c-omap.c b/drivers/i2c/busses/i2c-omap.c
