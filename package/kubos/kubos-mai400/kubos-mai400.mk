@@ -33,7 +33,9 @@ define MAI400_INSTALL_TARGET_CMDS
 		
 	echo 'CHECK PROCESS kubos-mai400 PIDFILE /var/run/mai400-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_MAI400_INIT_LVL}kubos-mai400 start"' >> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg 
-	echo '	IF ${BR2_KUBOS_MAI400_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_MAI400_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_MAI400_INIT_LVL}kubos-mai400 stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_MAI400_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
+	echo '	IF ${BR2_KUBOS_MAI400_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_MAI400_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
 endef
 

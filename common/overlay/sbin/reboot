@@ -21,6 +21,8 @@ if [ "$euid" != "0" ]; then
     exit 1
 fi
 
+echo "Rebooting RADSAT-SK2..." > /dev/console 2>/dev/null || echo "Rebooting RADSAT-SK2..."
+
 if [ -x /sbin/flush-filesystems ]; then
     /sbin/flush-filesystems
 else

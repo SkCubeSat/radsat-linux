@@ -35,7 +35,13 @@
 #   3) sync + verify eMMC has a bootable FAT kernel
 #   4) Clear emmc_recovery_needed, emmc_restore_offset=0, boot_media=0
 # A cut mid-copy leaves the latch set and a non-zero offset so the next
-# boot resumes (U-Boot chunked restore or install-os auto-recover).
+# boot resumes.
+#
+# Dual restore owners (same FRAM flags, do not fight):
+#   - U-Boot: common/patches/uboot/0017-bbb-fram-recovery-boot.patch +
+#     0018-bbb-fram-restore-resume.patch (early boot, before Linux)
+#   - Linux: this script via S92radsat-boot-stamp when still on SD with latch
+# Chunk size here is 8192 sectors (4 MiB); keep U-Boot resume math aligned.
 #
 
 # NEVER use `set -e` with BusyBox ash on this image. Several common
@@ -252,6 +258,32 @@ stop_services() {
     sleep 2
 }
 
+# /run/shutting-down makes monit-respawn sleep forever. Always clear it if we
+# stay on this boot (failure, or manual install that does not reboot).
+clear_shutting_down() {
+    rm -f /run/shutting-down
+}
+
+resume_monit() {
+    clear_shutting_down
+    if command -v monit >/dev/null 2>&1 && ! pidof monit >/dev/null 2>&1; then
+        # Direct start; inittab ::respawn will also pick up once sentinel is gone.
+        /usr/bin/monit -Ic /etc/monitrc >/dev/null 2>&1 || true
+    fi
+}
+
+# FRAM GraphQL is killed by stop_services; checkpoints need it back.
+ensure_fram_for_ops() {
+    _pidfile=/var/run/fram-service.pid
+    if [ -f "$_pidfile" ] && kill -0 "$(cat "$_pidfile" 2>/dev/null)" 2>/dev/null; then
+        return 0
+    fi
+    if [ -x /etc/init.d/S80kubos-fram ]; then
+        /etc/init.d/S80kubos-fram start >/dev/null 2>&1 || true
+        sleep 1
+    fi
+}
+
 umount_kubos() {
     echo "OS Install: Unmounting Kubos volumes"
     umount -l /home/microsd 2>/dev/null || true
@@ -456,15 +488,15 @@ fram_get_restore_offset() {
 
 fram_set_restore_offset() {
     if [ -x /usr/sbin/fram-set ]; then
-        /usr/sbin/fram-set emmc_restore_offset "$1" 2>/dev/null || true
+        ensure_fram_for_ops
+        /usr/sbin/fram-set emmc_restore_offset "$1" 2>/dev/null || \
+            echo "OS Install: WARNING fram-set emmc_restore_offset $1 failed" >&2
     fi
 }
 
 fram_clear_recovery_after_verify() {
     if [ -x /usr/sbin/fram-set ]; then
-        # stop_services killed fram GraphQL; bring it back so fram-set works.
-        [ -x /etc/init.d/S80kubos-fram ] && /etc/init.d/S80kubos-fram start >/dev/null 2>&1 || true
-        sleep 1
+        ensure_fram_for_ops
         /usr/sbin/fram-set last_emmc_probe_ok true 2>/dev/null || true
         /usr/sbin/fram-set boot_media 0 2>/dev/null || true
         /usr/sbin/fram-set emmc_restore_offset 0 2>/dev/null || true
@@ -587,16 +619,17 @@ do_sd_to_emmc() {
     # Latch BEFORE any eMMC write so a power cut mid-copy still boots SD.
     fram_latch_recovery
     stop_services
+    # Keep FRAM GraphQL alive so chunked emmc_restore_offset checkpoints stick.
+    ensure_fram_for_ops
     umount_kubos "$EMMC" ""
     dd_span_resumable "$SD" "$EMMC" "$SPAN" "$OFFSET"
     sync
     set_disk_signature_emmc "$EMMC"
     sync
     command -v partx >/dev/null 2>&1 && partx -u "$EMMC" 2>/dev/null
-    # Partition table still describes p4; format a fresh empty /home.
-    # Seed /home/system/log (+ log-rotate) so /var/log symlink works on first eMMC boot.
+    # Partition table still describes p4; format a fresh empty volume and seed skel.
     if [ -b "${EMMC}p4" ] || [ "$FULL_SPAN" -gt "$SPAN" ]; then
-        echo "OS Install: Creating fresh ext4 on ${EMMC}p4 (/home)"
+        echo "OS Install: Creating fresh ext4 on ${EMMC}p4"
         i=0
         while [ "$i" -lt 10 ] && [ ! -b "${EMMC}p4" ]; do
             sleep 1
@@ -608,39 +641,52 @@ do_sd_to_emmc() {
                 mkdir -p "$_hp"
                 umount "$_hp" 2>/dev/null || true
                 if mount -t ext4 "${EMMC}p4" "$_hp"; then
-                    mkdir -p "$_hp/system/log" "$_hp/system/kubos" "$_hp/kubos" "$_hp/microsd"
+                    mkdir -p "$_hp/system/log" "$_hp/system/kubos/apps" \
+                        "$_hp/system/kubos/schedules" "$_hp/system/file-storage" \
+                        "$_hp/kubos" "$_hp/microsd"
                     if [ -f /etc/kubos/log-rotate.sh ]; then
+                        mkdir -p "$_hp/system/kubos"
                         cp -a /etc/kubos/log-rotate.sh "$_hp/system/kubos/log-rotate.sh"
-                    else
-                        printf '%s\n' '#!/bin/sh' 'exit 0' > "$_hp/system/kubos/log-rotate.sh"
                     fi
-                    chmod 755 "$_hp/system" "$_hp/system/log" "$_hp/system/kubos" \
-                        "$_hp/system/kubos/log-rotate.sh"
+                    chmod 755 "$_hp/system" "$_hp/system/log" "$_hp/system/kubos" 2>/dev/null
                     touch "$_hp/system/log/messages" "$_hp/system/log/monit.log"
                     umount "$_hp" 2>/dev/null || true
-                    echo "OS Install: seeded /home/system/{log,kubos} on eMMC p4"
+                    echo "OS Install: seeded /system/{log,kubos} on eMMC p4"
                 else
-                    echo "install-os: could not mount ${EMMC}p4 to seed /home skel" >&2
+                    echo "install-os: could not mount ${EMMC}p4 to seed skel" >&2
                 fi
             else
-                echo "install-os: mkfs ${EMMC}p4 failed (boot anyway, fix /home later)" >&2
+                echo "install-os: mkfs ${EMMC}p4 failed (boot anyway, fix later)" >&2
             fi
         else
-            echo "install-os: ${EMMC}p4 not visible yet; reboot into eMMC then mkfs.ext4 ${EMMC}p4 if /home fails" >&2
+            echo "install-os: ${EMMC}p4 not visible yet; reboot then mkfs.ext4 if needed" >&2
         fi
     fi
     sync
     if ! verify_emmc_bootable; then
         echo "install-os: leaving emmc_recovery_needed set; reboot will stay on SD" >&2
+        # Do not leave monit dead on this boot — recovery may need another pass.
+        resume_monit
         exit 1
     fi
     fram_clear_recovery_after_verify
     echo "OS Install: Done (SD -> eMMC)."
+    if [ "${AUTO_RECOVER:-0}" = "1" ]; then
+        echo "OS Install: auto-recover complete; rebooting to eMMC (latch cleared)."
+        sync
+        # Keep /run/shutting-down so monit-respawn does not race the reboot.
+        /sbin/reboot
+        sleep 60
+        exit 0
+    fi
+    clear_shutting_down
     echo "Reboot to eMMC (recovery latch cleared). SD may remain inserted."
+    echo "Monit was stopped for the install; reboot (preferred) or start monit manually."
 }
 
 do_auto_recover() {
     YES=1
+    AUTO_RECOVER=1
     echo "OS Install: auto-recover (FRAM-latched SD->eMMC)"
     do_sd_to_emmc
 }
@@ -688,6 +734,8 @@ do_emmc_to_sd() {
 
     echo "OS Install: Done (eMMC -> SD)."
     echo "SD primary is a KLNX image; use install-os sd-backups to fill free space."
+    clear_shutting_down
+    echo "Reboot recommended; monit was stopped for the install."
 }
 
 do_sd_backups() {
@@ -706,6 +754,8 @@ do_sd_backups() {
     # Source is the SD primary itself (skip=0).
     create_sd_backups_from "$SD" "$SPAN"
     echo "OS Install: Done (SD backup slots)."
+    clear_shutting_down
+    echo "Reboot recommended; monit was stopped for the install."
 }
 
 interactive() {

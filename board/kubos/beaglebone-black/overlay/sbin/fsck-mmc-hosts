@@ -1,0 +1,19 @@
+#!/bin/sh
+# Fsck every present mmcblkNpM once. Skips missing devices (eMMC-only or SD-only).
+# Replaces hardcoded mmcblk0/mmcblk1 lines in inittab.
+set +e
+
+for disk in /sys/block/mmcblk[0-9]; do
+	[ -d "$disk" ] || continue
+	name=${disk#/sys/block/}
+	case "$name" in
+		*boot*|*rpmb*) continue ;;
+	esac
+	for part in /dev/${name}p[1-9]*; do
+		[ -b "$part" ] || continue
+		echo "fsck-mmc-hosts: fsck -p $part"
+		/sbin/fsck -p "$part" || true
+	done
+done
+
+exit 0

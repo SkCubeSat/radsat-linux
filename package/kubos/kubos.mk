@@ -25,6 +25,12 @@ KUBOS_TARGET_FINALIZE_HOOKS += KUBOS_CREATE_CONFIG
 
 KUBOS_CONFIG_FRAGMENT_DIR = $(STAGING_DIR)/etc/kubos
 KUBOS_CONFIG_FILE = $(TARGET_DIR)/etc/kubos-config.toml
+# Out-of-tree flight config (never commit secrets into radsat-linux):
+#   1) KUBOS_FLIGHT_CONFIG=/abs/path/to/kubos-config.toml
+#   2) $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/local/kubos-config.toml
+# else assemble public package fragments.
+KUBOS_FLIGHT_CONFIG ?=
+KUBOS_LOCAL_CONFIG = $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/local/kubos-config.toml
 
 KUBOS_VERSION = $(call qstrip,$(BR2_KUBOS_VERSION))
 
@@ -76,14 +82,19 @@ define KUBOS_INSTALL_TARGET_CMDS
 endef
 
 define KUBOS_CREATE_CONFIG
-	# Assemble /etc/kubos-config.toml from staging fragments (incl. release
-	# uplink_crypto / AES / NMP values from package/kubos/kubos-comms).
+	# Flight config is required from the private kubos-config repo (synced to
+	# local/kubos-config.toml). Fragment assembly is fallback only.
 	rm -f $(KUBOS_CONFIG_FILE)
-	for fragment in $(KUBOS_CONFIG_FRAGMENT_DIR)/*; do \
-		[ -f "$$fragment" ] || continue; \
-		cat "$$fragment"; \
-		echo; \
-	done > $(KUBOS_CONFIG_FILE)
+	if [ -n "$(KUBOS_FLIGHT_CONFIG)" ] && [ -f "$(KUBOS_FLIGHT_CONFIG)" ]; then \
+		echo "KUBOS: installing flight config from KUBOS_FLIGHT_CONFIG=$(KUBOS_FLIGHT_CONFIG)"; \
+		$(INSTALL) -D -m 0600 "$(KUBOS_FLIGHT_CONFIG)" $(KUBOS_CONFIG_FILE); \
+	elif [ -f "$(KUBOS_LOCAL_CONFIG)" ]; then \
+		echo "KUBOS: installing flight config from $(KUBOS_LOCAL_CONFIG)"; \
+		$(INSTALL) -D -m 0600 "$(KUBOS_LOCAL_CONFIG)" $(KUBOS_CONFIG_FILE); \
+	else \
+		echo "ERROR: no flight kubos-config.toml. Set KUBOS_FLIGHT_CONFIG or sync private repo to local/" >&2; \
+		exit 1; \
+	fi
 endef
 
 

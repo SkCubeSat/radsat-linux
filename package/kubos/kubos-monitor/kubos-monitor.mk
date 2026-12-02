@@ -33,7 +33,9 @@ define MONITOR_INSTALL_TARGET_CMDS
 				
 	echo 'CHECK PROCESS kubos-monitor PIDFILE /var/run/monitor-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-monitor.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_MONITOR_INIT_LVL}kubos-monitor start"' >> $(TARGET_DIR)/etc/monit.d/kubos-monitor.cfg 
-	echo '	IF ${BR2_KUBOS_MONITOR_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_MONITOR_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_MONITOR_INIT_LVL}kubos-monitor stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-monitor.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_MONITOR_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-monitor.cfg
+	echo '	IF ${BR2_KUBOS_MONITOR_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_MONITOR_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-monitor.cfg 
 endef
 

@@ -39,7 +39,9 @@ define ISIS_ANTS_INSTALL_TARGET_CMDS
 		
 	echo 'CHECK PROCESS kubos-isis-ants PIDFILE /var/run/isis-ants-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-isis-ants.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_ISIS_ANTS_INIT_LVL}kubos-isis-ants start"' >> $(TARGET_DIR)/etc/monit.d/kubos-isis-ants.cfg 
-	echo '	IF ${BR2_KUBOS_ISIS_ANTS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_ISIS_ANTS_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_ISIS_ANTS_INIT_LVL}kubos-isis-ants stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-isis-ants.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_ISIS_ANTS_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-isis-ants.cfg
+	echo '	IF ${BR2_KUBOS_ISIS_ANTS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_ISIS_ANTS_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-isis-ants.cfg 
 endef
 

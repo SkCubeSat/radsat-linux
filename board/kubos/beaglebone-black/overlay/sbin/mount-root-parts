@@ -82,11 +82,12 @@ esac
 mount_one() {
 	_dev=$1
 	_mnt=$2
+	_opts=${3:-defaults}
 	[ -b "$_dev" ] || return 0
 	awk -v m="$_mnt" '$2 == m { found = 1 } END { exit !found }' /proc/mounts && return 0
 	mkdir -p "$_mnt"
-	if mount -t ext4 -o defaults "$_dev" "$_mnt"; then
-		echo "mount-root-parts: $_dev -> $_mnt"
+	if mount -t ext4 -o "$_opts" "$_dev" "$_mnt"; then
+		echo "mount-root-parts: $_dev -> $_mnt ($_opts)"
 	else
 		echo "mount-root-parts: $_dev -> $_mnt failed"
 	fi
@@ -108,8 +109,22 @@ ensure_home_skel() {
 	echo "mount-root-parts: ensured /home/{system,kubos,microsd} dirs"
 }
 
-# p3 is /envar on both the lab image and the flight image.
-mount_one "${base}p3" /envar
+ensure_upgrade_skel() {
+	awk '$2 == "/upgrade" { found = 1 } END { exit !found }' /proc/mounts || return 0
+	mkdir -p /upgrade/system/log /upgrade/system/kubos/apps \
+		/upgrade/system/kubos/schedules /upgrade/system/file-storage
+	chmod 755 /upgrade/system /upgrade/system/log /upgrade/system/kubos 2>/dev/null
+	echo "mount-root-parts: ensured /upgrade/system skel (flight state)"
+}
+
+# p3 is /envar — Linux fw_* mirror of SPI MRAM U-Boot env (MRAM is source of truth).
+# nodev,nosuid: not a general-purpose data volume.
+mount_one "${base}p3" /envar "defaults,nodev,nosuid"
+
+# Fail-soft warning if envar missing: fw_printenv/fw_setenv will diverge from MRAM.
+if ! awk '$2 == "/envar" { found = 1 } END { exit !found }' /proc/mounts; then
+	echo "mount-root-parts: WARNING /envar not mounted — do not trust fw_* vs SPI MRAM" >&2
+fi
 
 # Lab puts the big partition on /home. Flight puts it on /upgrade and
 # leaves /home on the rootfs. A non-comment /home line is the lab image,
@@ -126,6 +141,7 @@ else
 fi
 
 ensure_home_skel
+ensure_upgrade_skel
 
 # Aux card: signature bytes are little-endian 0x41555820.
 for _disk in /dev/mmcblk[0-9]; do

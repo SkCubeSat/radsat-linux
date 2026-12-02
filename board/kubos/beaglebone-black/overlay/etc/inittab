@@ -20,15 +20,8 @@
 ::sysinit:/bin/sh -c 'echo 4 >/proc/sys/kernel/printk'
 ::sysinit:/bin/mkdir -p /dev/pts
 ::sysinit:/bin/mkdir -p /dev/shm
-# Check & clean partitions
-::sysinit:/sbin/fsck -p /dev/mmcblk0p1
-::sysinit:/sbin/fsck -p /dev/mmcblk0p2
-::sysinit:/sbin/fsck -p /dev/mmcblk1p2
-::sysinit:/sbin/fsck -p /dev/mmcblk1p3
-::sysinit:/sbin/fsck -p /dev/mmcblk1p4
-# Check & clean partitions in no-SD-card case
-::sysinit:/sbin/fsck -p /dev/mmcblk0p3
-::sysinit:/sbin/fsck -p /dev/mmcblk0p4
+# Check & clean whichever mmc partitions actually exist (SD and/or eMMC).
+::sysinit:/sbin/fsck-mmc-hosts
 # Mount up partitions with data
 ::sysinit:/bin/mount -o remount,rw /
 ::sysinit:/bin/mount -a
@@ -38,7 +31,7 @@
 # /envar is p3 of the root disk. Lab also mounts p4 on /home; flight
 # mounts p4 on /upgrade and leaves /home on the rootfs.
 ::sysinit:/bin/sh /sbin/mount-root-parts
-# Repair /var/log -> /home/system/log (or tmpfs fallback) before monit/rsyslog
+# Repair /var/log -> persistent system log (or tmpfs fallback) before monit/rsyslog
 ::sysinit:/sbin/ensure-system-log
 # Announce whether rootfs is on SD or eMMC (after mounts are real).
 ::sysinit:/sbin/announce-boot-media
@@ -49,8 +42,8 @@
 # Run Monit via helper so reboot can stop respawns (see /sbin/monit-respawn).
 ::respawn:/sbin/monit-respawn
 
-# Put a getty on the serial port
-ttyS0::respawn:/sbin/getty -L  ttyS0 115200 vt100 # GENERIC_SERIAL
+# Serial console: no login prompt — always root (board is not internet-facing).
+ttyS0::respawn:/sbin/getty -n -l /bin/sh -L ttyS0 115200 vt100
 
 # Stuff to do for the 3-finger salute
 #::ctrlaltdel:/sbin/reboot

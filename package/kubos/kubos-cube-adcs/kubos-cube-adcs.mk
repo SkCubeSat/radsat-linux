@@ -22,6 +22,8 @@ define CUBE_ADCS_INSTALL_STAGING_CMDS
 	echo 'ip = ${BR2_KUBOS_CUBE_ADCS_IP}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 	echo -e 'port = ${BR2_KUBOS_CUBE_ADCS_PORT}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 	echo '[cube-adcs-service]' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
+	echo 'can_interface = ${BR2_KUBOS_CUBE_ADCS_CAN_INTERFACE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
+	echo 'can_bitrate = ${BR2_KUBOS_CUBE_ADCS_CAN_BITRATE}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 	echo -e 'timeout_ms = ${BR2_KUBOS_CUBE_ADCS_TIMEOUT_MS}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/cube-adcs-service
 endef
 
@@ -35,7 +37,9 @@ define CUBE_ADCS_INSTALL_TARGET_CMDS
 
 	echo 'CHECK PROCESS kubos-cube-adcs PIDFILE /var/run/cube-adcs-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CUBE_ADCS_INIT_LVL}kubos-cube-adcs start"' >> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
-	echo '	IF ${BR2_KUBOS_CUBE_ADCS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CUBE_ADCS_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CUBE_ADCS_INIT_LVL}kubos-cube-adcs stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_CUBE_ADCS_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
+	echo '	IF ${BR2_KUBOS_CUBE_ADCS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CUBE_ADCS_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
 endef
 

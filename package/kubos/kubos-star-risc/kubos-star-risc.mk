@@ -36,7 +36,9 @@ define STAR_RISC_INSTALL_TARGET_CMDS
 
 	echo 'CHECK PROCESS kubos-star-risc PIDFILE /var/run/star-risc.pid' > $(TARGET_DIR)/etc/monit.d/kubos-star-risc.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_STAR_RISC_INIT_LVL}kubos-star-risc start"' >> $(TARGET_DIR)/etc/monit.d/kubos-star-risc.cfg
-	echo '	IF ${BR2_KUBOS_STAR_RISC_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_STAR_RISC_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_STAR_RISC_INIT_LVL}kubos-star-risc stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-star-risc.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_STAR_RISC_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-star-risc.cfg
+	echo '	IF ${BR2_KUBOS_STAR_RISC_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_STAR_RISC_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-star-risc.cfg
 endef
 

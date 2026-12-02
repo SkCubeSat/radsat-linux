@@ -10,8 +10,8 @@ OUTPUT=$(basename "${BASE_DIR}")
 GENIMAGE_CFG="${BOARD_DIR}/genimage.cfg"
 GENIMAGE_FLIGHT_CFG="${BOARD_DIR}/genimage-flight.cfg"
 GENIMAGE_TMP="${BUILD_DIR}/genimage.tmp"
-# Flight slim image is opt-in for now (lab image is the default deliverable).
-BUILD_FLIGHT_IMAGE="${BUILD_FLIGHT_IMAGE:-0}"
+# Flight image is the default deliverable. Set BUILD_FLIGHT_IMAGE=0 for lab-only.
+BUILD_FLIGHT_IMAGE="${BUILD_FLIGHT_IMAGE:-1}"
 
 rm -rf "${GENIMAGE_TMP}"
 

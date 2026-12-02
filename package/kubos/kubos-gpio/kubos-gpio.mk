@@ -16,11 +16,16 @@ define GPIO_BUILD_CMDS
 	$(KUBOS_CARGO_CROSS_ENV) cargo build --package gpio-service --target $(CARGO_TARGET) --release
 endef
 
+# Pin table lives in private kubos-config.toml. Only emit a tiny addr stub when
+# building without a full flight config (should not happen for RADSAT images).
 define GPIO_INSTALL_STAGING_CMDS
-	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/package/kubos/kubos-gpio/gpio-service.fragment \
-		$(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service
-	sed -i 's/^ip = .*/ip = ${BR2_KUBOS_GPIO_IP}/' $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service
-	sed -i 's/^port = .*/port = ${BR2_KUBOS_GPIO_PORT}/' $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service
+	if [ -f $(BR2_EXTERNAL_KUBOS_LINUX_PATH)/local/kubos-config.toml ]; then \
+		echo "kubos-gpio: using local/kubos-config.toml (no gpio fragment)"; \
+	else \
+		echo '[gpio-service.addr]' > $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service; \
+		echo 'ip = ${BR2_KUBOS_GPIO_IP}' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service; \
+		echo -e 'port = ${BR2_KUBOS_GPIO_PORT}\n' >> $(KUBOS_CONFIG_FRAGMENT_DIR)/gpio-service; \
+	fi
 endef
 
 define GPIO_INSTALL_TARGET_CMDS
@@ -43,7 +48,9 @@ define GPIO_INSTALL_TARGET_CMDS
 
 	echo 'CHECK PROCESS kubos-gpio PIDFILE /var/run/gpio-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_GPIO_INIT_LVL}kubos-gpio start"' >> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
-	echo '	IF ${BR2_KUBOS_GPIO_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_GPIO_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_GPIO_INIT_LVL}kubos-gpio stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_GPIO_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
+	echo '	IF ${BR2_KUBOS_GPIO_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_GPIO_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-gpio.cfg
 endef
 

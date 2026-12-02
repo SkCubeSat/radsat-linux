@@ -1,0 +1,48 @@
+From: RADSAT <ops@skcubesat.local>
+Date: Wed, 02 Dec 2026 03:22:32 +0000
+Subject: [PATCH] can: c_can: autonomous bus-off recovery (restart_ms=100)
+
+Default SocketCAN restart_ms to 100 so AM335x D_CAN recovers from
+bus-off in-kernel (same autonomy goal as omap-i2c / 8250_omap). On
+CAN_MODE_START failure during that restart, force INIT and retry once.
+
+Signed-off-by: RADSAT <ops@skcubesat.local>
+---
+diff --git a/drivers/net/can/c_can/c_can.c b/drivers/net/can/c_can/c_can.c
+--- a/drivers/net/can/c_can/c_can.c
++++ b/drivers/net/can/c_can/c_can.c
+@@ -660,9 +660,20 @@
+ 
+ 	switch (mode) {
+ 	case CAN_MODE_START:
++		/*
++		 * Bus-off recovery (can_restart timer) lands here. If the
++		 * controller is wedged, force INIT via c_can_stop and retry
++		 * once — same spirit as omap i2c/uart soft-reset recovery.
++		 */
+ 		err = c_can_start(dev);
+-		if (err)
+-			return err;
++		if (err) {
++			netdev_err(dev, "CAN start failed (%d), forcing reset\n",
++				   err);
++			c_can_stop(dev);
++			err = c_can_start(dev);
++			if (err)
++				return err;
++		}
+ 		netif_wake_queue(dev);
+ 		c_can_irq_control(priv, true);
+ 		break;
+@@ -1178,6 +1189,11 @@
+ 	priv->can.ctrlmode_supported = CAN_CTRLMODE_LOOPBACK |
+ 					CAN_CTRLMODE_LISTENONLY |
+ 					CAN_CTRLMODE_BERR_REPORTING;
++	/*
++	 * RADSAT: autonomous bus-off recovery in-kernel (SocketCAN timer).
++	 * No userspace restart-ms / helper required once the link is up.
++	 */
++	priv->can.restart_ms = 100;
+ 
+ 	return dev;
+ }

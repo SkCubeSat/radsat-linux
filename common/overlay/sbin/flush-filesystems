@@ -69,9 +69,10 @@ arm_watchdog() {
     fi
 
     # One byte that is not V. Open starts the timer, the write is a
-    # keepalive, and close without the magic character leaves it armed.
-    # Intentionally silent on success — kernel "watchdog did not stop"
-    # is expected during reboot and is not an error.
+    # keepalive, and close without the magic character leaves it armed
+    # (omap_wdt nowayout). That is the whole point of this helper — a
+    # hung umount still gets a hardware reset. Kernel patch 0008 keeps
+    # "watchdog did not stop!" from screaming about it.
     if ! ( printf 'x' >&9 ) 9<>"$sys" 2>/dev/null; then
         say_fail "failed to open $sys"
     fi

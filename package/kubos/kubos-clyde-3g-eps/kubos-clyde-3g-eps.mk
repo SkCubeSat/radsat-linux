@@ -37,7 +37,9 @@ define CLYDE_3G_EPS_INSTALL_TARGET_CMDS
 		
 	echo 'CHECK PROCESS kubos-clyde-3g-eps PIDFILE /var/run/clyde-3g-eps-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CLYDE_3G_EPS_INIT_LVL}kubos-clyde-3g-eps start"' >> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg 
-	echo '	IF ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CLYDE_3G_EPS_INIT_LVL}kubos-clyde-3g-eps stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_CLYDE_3G_EPS_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg
+	echo '	IF ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg 
 endef
 

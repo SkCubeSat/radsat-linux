@@ -1,14 +1,13 @@
 #!/bin/sh
 # Single log tree policy:
-#   data:   /home/system/log   (on the /home partition — p4)
-#   access: /var/log -> /home/system/log
-#   rotate: /etc/kubos/log-rotate.sh  (on rootfs; never depends on /home)
+#   flight: /upgrade/system/log when p4 is on /upgrade (keeps 256M rootfs free)
+#   lab:    /home/system/log when p4 is on /home
+#   access: /var/log -> that tree
+#   rotate: /etc/kubos/log-rotate.sh  (on rootfs; never depends on data partition)
 #
-# Runs after mount-root-parts. If /home is missing/full, fall back to tmpfs
-# so monit/rsyslog can still start (logs are then non-persistent).
+# Runs after mount-root-parts. If neither is usable, fall back to tmpfs.
 set +e
 
-LOG_HOME=/home/system/log
 LOG_FALLBACK=/tmp/system-log
 
 ensure_symlink() {
@@ -16,37 +15,59 @@ ensure_symlink() {
 	if [ -L /var/log ] && [ "$(readlink /var/log 2>/dev/null)" = "$_target" ]; then
 		return 0
 	fi
-	# If /var/log is a real directory with content, do not destroy it blindly.
 	if [ -d /var/log ] && [ ! -L /var/log ]; then
 		mkdir -p "$_target"
-		# best-effort migrate then replace
 		cp -a /var/log/. "$_target/" 2>/dev/null || true
 	fi
 	rm -rf /var/log
 	ln -s "$_target" /var/log
 }
 
-# Prefer persistent /home when it is a real mount (or at least writable).
-if mkdir -p "$LOG_HOME" /home/system/kubos /home/system/etc/monit.d 2>/dev/null \
-	&& [ -d "$LOG_HOME" ] \
-	&& touch "$LOG_HOME/.writable" 2>/dev/null; then
-	rm -f "$LOG_HOME/.writable"
-	chmod 755 /home/system "$LOG_HOME" /home/system/kubos 2>/dev/null
-	ensure_symlink "$LOG_HOME"
-	touch "$LOG_HOME/messages" "$LOG_HOME/monit.log" 2>/dev/null
-	chmod 644 "$LOG_HOME/messages" "$LOG_HOME/monit.log" 2>/dev/null
-	# Optional: keep a copy of rotate on /home for operators poking around;
-	# monit/rsyslog use /etc/kubos/log-rotate.sh.
-	if [ -f /etc/kubos/log-rotate.sh ] && [ ! -f /home/system/kubos/log-rotate.sh ]; then
-		cp -a /etc/kubos/log-rotate.sh /home/system/kubos/log-rotate.sh
-		chmod 755 /home/system/kubos/log-rotate.sh
+try_log_root() {
+	_root=$1
+	_log="$_root/log"
+	if mkdir -p "$_log" "$_root/kubos" "$_root/etc/monit.d" "$_root/file-storage" \
+		"$_root/kubos/apps" "$_root/kubos/schedules" 2>/dev/null \
+		&& touch "$_log/.writable" 2>/dev/null; then
+		rm -f "$_log/.writable"
+		chmod 755 "$_root" "$_log" "$_root/kubos" 2>/dev/null
+		ensure_symlink "$_log"
+		touch "$_log/messages" "$_log/monit.log" 2>/dev/null
+		chmod 644 "$_log/messages" "$_log/monit.log" 2>/dev/null
+		if [ -f /etc/kubos/log-rotate.sh ] && [ ! -f "$_root/kubos/log-rotate.sh" ]; then
+			cp -a /etc/kubos/log-rotate.sh "$_root/kubos/log-rotate.sh"
+			chmod 755 "$_root/kubos/log-rotate.sh"
+		fi
+		# Compatibility symlink so older paths under /home/system still resolve
+		# when state lives on /upgrade (flight).
+		if [ "$_root" = "/upgrade/system" ]; then
+			mkdir -p /home/system
+			if [ ! -e /home/system/log ]; then
+				ln -s /upgrade/system/log /home/system/log 2>/dev/null || true
+			fi
+			if [ ! -e /home/system/kubos ]; then
+				ln -s /upgrade/system/kubos /home/system/kubos 2>/dev/null || true
+			fi
+			if [ ! -e /home/system/file-storage ]; then
+				ln -s /upgrade/system/file-storage /home/system/file-storage 2>/dev/null || true
+			fi
+		fi
+		echo "ensure-system-log: /var/log -> $_log"
+		return 0
 	fi
-	echo "ensure-system-log: /var/log -> $LOG_HOME"
+	return 1
+}
+
+# Prefer /upgrade when flight-mounted (p4), else lab /home.
+if awk '$2 == "/upgrade" { found = 1 } END { exit !found }' /proc/mounts; then
+	try_log_root /upgrade/system && exit 0
+fi
+if try_log_root /home/system; then
 	exit 0
 fi
 
 mkdir -p "$LOG_FALLBACK"
 ensure_symlink "$LOG_FALLBACK"
 touch "$LOG_FALLBACK/messages" "$LOG_FALLBACK/monit.log" 2>/dev/null
-echo "ensure-system-log: /home unavailable; /var/log -> $LOG_FALLBACK (tmpfs)"
+echo "ensure-system-log: no persistent store; /var/log -> $LOG_FALLBACK (tmpfs)"
 exit 0

@@ -5,8 +5,10 @@
 
 
 
-# CAN modules
+# CAN modules (AM335x D_CAN binds via c_can / c_can_platform).
+# Built-in (=y) loads are no-ops; keep for modular kernels.
 can
 can_raw
 can_dev
 c_can
+c_can_platform

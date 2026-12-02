@@ -3,6 +3,10 @@
 # S79mram-env-sync — Mirror CRC-valid U-Boot env from SPI MRAM to /envar/uboot.env
 # so fw_printenv/fw_setenv keep working. Runs before fram-service (S80).
 #
+# Source of truth: SPI MRAM (U-Boot). /envar/uboot.env is a Linux-side mirror
+# only — do not edit that file by hand; use mram-env-sync / mram-service.
+# fram-set must NOT use mirrorToEnv for routine mission flags.
+#
 # Blank / never-seeded MRAM: auto --seed a Kubos-safe env (bootcmd=run distro_bootcmd)
 # so virgin boards boot without a manual mram-env-sync step.
 #

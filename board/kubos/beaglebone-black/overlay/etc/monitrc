@@ -11,17 +11,14 @@ SET PIDFILE /var/run/monit.pid
 # services which previously failed too many times after a system reboot
 SET STATEFILE /tmp/monit.state
 
-# All logs live under /var/log (-> /home/system/log). ensure-system-log sets that up.
+# All logs live under /var/log (-> /home/system/log or /upgrade/system/log).
 SET LOGFILE /var/log/monit.log
 CHECK FILE monit PATH /var/log/monit.log
     IF SIZE > 1 MB THEN EXEC "/etc/kubos/log-rotate.sh monit.log"
 
-# Enable the HTTP connection so that we can use Monit's CLI to collect status information
-SET HTTPD PORT 7000
-    ALLOW kubos:Kubos123
-    
+# Local Unix socket for CLI — no network login/password prompt needed.
+SET HTTPD UNIXSOCKET /var/run/monit.sock
+    ALLOW localhost
+
 # Include all other Kubos Monit configuration files
 INCLUDE /etc/monit.d/*.cfg
-
-# Optional user overlays (created empty by ensure-system-log)
-#INCLUDE /home/system/etc/monit.d/*.cfg

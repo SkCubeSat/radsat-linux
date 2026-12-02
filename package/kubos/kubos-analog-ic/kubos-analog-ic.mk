@@ -33,7 +33,9 @@ define ANALOG_IC_INSTALL_TARGET_CMDS
 
 	echo 'CHECK PROCESS kubos-analog-ic PIDFILE /var/run/analog-ic-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-analog-ic.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_ANALOG_IC_INIT_LVL}kubos-analog-ic start"' >> $(TARGET_DIR)/etc/monit.d/kubos-analog-ic.cfg
-	echo '	IF ${BR2_KUBOS_ANALOG_IC_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_ANALOG_IC_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_ANALOG_IC_INIT_LVL}kubos-analog-ic stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-analog-ic.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_ANALOG_IC_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-analog-ic.cfg
+	echo '	IF ${BR2_KUBOS_ANALOG_IC_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_ANALOG_IC_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-analog-ic.cfg
 endef
 

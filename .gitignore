@@ -1,2 +1,5 @@
 *.o.cmd
 *.itb
+
+# Flight secrets / golden kubos-config — never commit
+/local/

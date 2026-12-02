@@ -44,7 +44,9 @@ define NSL_DUPLEX_INSTALL_TARGET_CMDS
 		
 	echo 'CHECK PROCESS nsl-duplex-d2-comms-service PIDFILE /var/run/nsl-duplex-d2-comms-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-nsl-duplex.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_NSL_DUPLEX_INIT_LVL}kubos-nsl-duplex start"' >> $(TARGET_DIR)/etc/monit.d/kubos-nsl-duplex.cfg 
-	echo '	IF ${BR2_KUBOS_NSL_DUPLEX_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_NSL_DUPLEX_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_NSL_DUPLEX_INIT_LVL}kubos-nsl-duplex stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-nsl-duplex.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_NSL_DUPLEX_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-nsl-duplex.cfg
+	echo '	IF ${BR2_KUBOS_NSL_DUPLEX_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_NSL_DUPLEX_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-nsl-duplex.cfg
 endef
 

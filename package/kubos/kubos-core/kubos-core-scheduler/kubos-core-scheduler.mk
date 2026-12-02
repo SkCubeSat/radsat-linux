@@ -35,7 +35,9 @@ define SCHEDULER_INSTALL_TARGET_CMDS
 
 	echo 'CHECK PROCESS scheduler-service PIDFILE /var/run/scheduler-service.pid' > $(TARGET_DIR)/etc/monit.d/scheduler-service.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CORE_SCHEDULER_INIT_LVL}kubos-core-scheduler start"' >> $(TARGET_DIR)/etc/monit.d/scheduler-service.cfg 
-	echo '	IF ${BR2_KUBOS_CORE_SCHEDULER_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CORE_SCHEDULER_RESTART_CYCLES} CYCLES THEN TIMEOUT' \
+	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CORE_SCHEDULER_INIT_LVL}kubos-core-scheduler stop"' >> $(TARGET_DIR)/etc/monit.d/scheduler-service.cfg
+	echo '	IF FAILED PORT ${BR2_KUBOS_CORE_SCHEDULER_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/scheduler-service.cfg
+	echo '	IF ${BR2_KUBOS_CORE_SCHEDULER_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CORE_SCHEDULER_RESTART_CYCLES} CYCLES THEN REBOOT' \
 	>> $(TARGET_DIR)/etc/monit.d/scheduler-service.cfg  
 endef
 

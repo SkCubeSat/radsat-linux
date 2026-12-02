@@ -1,7 +1,8 @@
 # Flight media: boot + rootfs + envar + upgrade only (no 3G /home, no aux-sd).
 # /sbin/mount-root-parts mounts p3 and p4 of the root disk.
-# /home stays on the rootfs — do NOT mount a partition on it or you hide
-# /home/system/kubos/log-rotate.sh.
+# /home stays on the rootfs — do NOT mount a partition on it.
+# Persistent state (logs, apps, telemetry, file-storage) lives on /upgrade/system;
+# ensure-system-log symlinks /home/system/* there so kubos-config paths keep working.
 # <file system> <mount pt>  <type>  <options>   <dump>  <pass>
 /dev/root   /       ext2    rw,noauto   0   1
 proc        /proc       proc    defaults    0   0

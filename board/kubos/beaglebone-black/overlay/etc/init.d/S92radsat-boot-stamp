@@ -46,12 +46,16 @@ if [ -f /etc/radsat-image-id ]; then
 fi
 
 # If FRAM recovery latch is still set but we booted from SD, kick auto-recover.
+# install-os auto-recover reboots on success; on failure it clears /run/shutting-down
+# so monit-respawn can supervise again.
 if [ "$MEDIA" = "1" ] && [ -x /usr/sbin/fram-get ] && [ -x /usr/sbin/install-os ]; then
 	NEED=$(/usr/sbin/fram-get emmc_recovery_needed 2>/dev/null | awk -F': ' '/boolValue:/{print $2; exit}')
 	case "$NEED" in
 		true|True|1)
 			echo "radsat-boot-stamp: FRAM recovery latch set; running install-os auto-recover"
 			/usr/sbin/install-os auto-recover -y
+			# If we get here, recover did not reboot (failure or unexpected return).
+			rm -f /run/shutting-down
 			;;
 	esac
 fi

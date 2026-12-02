@@ -1,11 +1,16 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Radsat Developers <dev@radsat.local>
 Date: Wed, 4 Nov 2026 19:40:00 -0600
-Subject: [PATCH] watchdog: quiet nowayout warn during SYSTEM_RESTART
+Subject: [PATCH] watchdog: quiet expected nowayout "did not stop" noise
 
-Userspace intentionally arms omap_wdt without magic-close before reboot
-so a hung flush still resets the SoC. The core "watchdog did not stop!"
-warning looks like a failure; skip it when we are already restarting.
+Userspace (/sbin/flush-filesystems) intentionally opens omap_wdt, pings
+it, and closes without the magic 'V' so a hung umount/rcK still gets a
+hardware reset. That close happens while system_state is still RUNNING,
+so gating only on SYSTEM_RESTART never silences the message.
+
+With nowayout set, failing to stop on close is by design — not a crit.
+Skip the warning when WDOG_NO_WAY_OUT is set, or when we are already
+restarting/halting/powering off.
 
 ---
 --- a/drivers/watchdog/watchdog_dev.c
@@ -18,13 +23,16 @@ warning looks like a failure; skip it when we are already restarting.
  #include <linux/fs.h>		/* For file operations */
  #include <linux/watchdog.h>	/* For watchdog specific items */
  #include <linux/miscdevice.h>	/* For handling misc devices */
-@@ -481,7 +482,8 @@
+@@ -481,7 +482,11 @@
  	/* If the watchdog was not stopped, send a keepalive ping */
  	if (err < 0) {
  		mutex_lock(&wdd->lock);
 -		if (!test_bit(WDOG_UNREGISTERED, &wdd->status))
 +		if (!test_bit(WDOG_UNREGISTERED, &wdd->status) &&
-+		    system_state != SYSTEM_RESTART)
++		    !test_bit(WDOG_NO_WAY_OUT, &wdd->status) &&
++		    system_state != SYSTEM_RESTART &&
++		    system_state != SYSTEM_HALT &&
++		    system_state != SYSTEM_POWER_OFF)
  			dev_crit(wdd->dev, "watchdog did not stop!\n");
  		mutex_unlock(&wdd->lock);
  		watchdog_ping(wdd);

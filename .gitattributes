@@ -1,6 +1,23 @@
 * text=auto eol=lf
 *.itb binary
 *.img binary
+*.gz binary
+*.xz binary
+*.tar binary
+
+# Never let Windows checkout reintroduce CRLF into Buildroot/Linux paths
+*.sh text eol=lf
+*.mk text eol=lf
+*.patch text eol=lf
+*.in text eol=lf
+*.dts text eol=lf
+*.dtsi text eol=lf
+*.cfg text eol=lf
+*.conf text eol=lf
+*.its text eol=lf
+*.toml text eol=lf
+*.config text eol=lf
+*.hash text eol=lf
 
 # Target-facing Kubos files must stay LF (BusyBox/shebang + TOML parsers)
 package/kubos/flight-kubos-config.toml text eol=lf
@@ -8,3 +25,8 @@ package/kubos/**/comms-services text eol=lf
 package/kubos/**/*.fragment text eol=lf
 package/kubos/**/kubos-* text eol=lf
 package/kubos/**/pumpkin-* text eol=lf
+board/**/overlay/** text eol=lf
+board/**/overlay-flight/** text eol=lf
+common/overlay/** text eol=lf
+common/patches/** text eol=lf
+tools/**/*.sh text eol=lf

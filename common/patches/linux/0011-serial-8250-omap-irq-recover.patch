@@ -1,0 +1,122 @@
+From: RADSAT <ops@skcubesat.local>
+Date: Wed, 02 Dec 2026 03:20:53 +0000
+Subject: [PATCH] serial: 8250_omap: autonomous soft-reset on wedged IRQ/errors
+
+Mirror omap-i2c IRQ recovery: if the UART keeps asserting IRQ after
+handle_irq, or LSR error bits (OE/FE/PE/BI) burst, SYSC soft-reset the
+controller and re-init FIFOs/IER/WER/MDR1. No userspace helper.
+
+Signed-off-by: RADSAT <ops@skcubesat.local>
+---
+diff --git a/drivers/tty/serial/8250/8250_omap.c b/drivers/tty/serial/8250/8250_omap.c
+--- a/drivers/tty/serial/8250/8250_omap.c
++++ b/drivers/tty/serial/8250/8250_omap.c
+@@ -113,6 +113,9 @@
+ 	struct uart_8250_dma omap8250_dma;
+ 	spinlock_t rx_dma_lock;
+ 	bool rx_dma_broken;
++	/* Autonomous IRQ/error recovery (RADSAT, mirror omap-i2c). */
++	u8 irq_stall;
++	u8 err_burst;
+ };
+ 
+ static u32 uart_read(struct uart_8250_port *up, u32 reg)
+@@ -564,6 +567,82 @@
+ static int omap_8250_dma_handle_irq(struct uart_port *port);
+ #endif
+ 
++
++/* Same idea as omap_i2c_quiesce_irq: soft-reset a wedged UART from IRQ. */
++#define OMAP8250_IRQ_STALL_LIMIT	8
++#define OMAP8250_ERR_BURST_LIMIT	16
++
++static int omap8250_soft_reset(struct device *dev);
++
++static void omap8250_reinit_after_reset(struct uart_8250_port *up,
++					struct omap8250_priv *priv)
++{
++	serial_out(up, UART_IER, 0);
++	serial_out(up, UART_FCR, UART_FCR_CLEAR_RCVR | UART_FCR_CLEAR_XMIT);
++	serial_out(up, UART_LCR, UART_LCR_WLEN8);
++	omap8250_update_mdr1(up, priv);
++	if (priv->wer)
++		serial_out(up, UART_OMAP_WER, priv->wer);
++	serial_out(up, UART_IER, up->ier);
++	up->lsr_saved_flags = 0;
++	up->msr_saved_flags = 0;
++}
++
++static void omap8250_quiesce_irq(struct uart_8250_port *up)
++{
++	struct omap8250_priv *priv = up->port.private_data;
++	struct device *dev = up->port.dev;
++	unsigned long flags;
++	int ret;
++
++	if (!priv || !dev)
++		return;
++
++	dev_err_ratelimited(dev,
++			    "UART wedged (stall=%u err=%u), soft-resetting\n",
++			    priv->irq_stall, priv->err_burst);
++
++	spin_lock_irqsave(&up->port.lock, flags);
++	serial_out(up, UART_IER, 0);
++	ret = omap8250_soft_reset(dev);
++	if (!ret)
++		omap8250_reinit_after_reset(up, priv);
++	else
++		dev_err_ratelimited(dev, "UART soft-reset failed (%d)\n", ret);
++	priv->irq_stall = 0;
++	priv->err_burst = 0;
++	spin_unlock_irqrestore(&up->port.lock, flags);
++}
++
++static void omap8250_irq_recover_check(struct uart_8250_port *up)
++{
++	struct omap8250_priv *priv = up->port.private_data;
++	unsigned int iir, lsr;
++
++	if (!priv)
++		return;
++
++	lsr = serial_in(up, UART_LSR);
++	if (lsr & (UART_LSR_OE | UART_LSR_FE | UART_LSR_PE | UART_LSR_BI)) {
++		if (priv->err_burst < 0xff)
++			priv->err_burst++;
++	} else {
++		priv->err_burst = 0;
++	}
++
++	iir = serial_in(up, UART_IIR);
++	if (!(iir & UART_IIR_NO_INT)) {
++		if (priv->irq_stall < 0xff)
++			priv->irq_stall++;
++	} else {
++		priv->irq_stall = 0;
++	}
++
++	if (priv->irq_stall >= OMAP8250_IRQ_STALL_LIMIT ||
++	    priv->err_burst >= OMAP8250_ERR_BURST_LIMIT)
++		omap8250_quiesce_irq(up);
++}
++
+ static irqreturn_t omap8250_irq(int irq, void *dev_id)
+ {
+ 	struct uart_port *port = dev_id;
+@@ -574,6 +653,7 @@
+ #ifdef CONFIG_SERIAL_8250_DMA
+ 	if (up->dma) {
+ 		ret = omap_8250_dma_handle_irq(port);
++		omap8250_irq_recover_check(up);
+ 		return IRQ_RETVAL(ret);
+ 	}
+ #endif
+@@ -581,6 +661,7 @@
+ 	serial8250_rpm_get(up);
+ 	iir = serial_port_in(port, UART_IIR);
+ 	ret = serial8250_handle_irq(port, iir);
++	omap8250_irq_recover_check(up);
+ 	serial8250_rpm_put(up);
+ 
+ 	return IRQ_RETVAL(ret);
