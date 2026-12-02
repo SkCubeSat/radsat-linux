@@ -13,7 +13,7 @@ KUBOS_NOVATEL_OEM6_POST_INSTALL_TARGET_HOOKS += OEM6_INSTALL_INIT_SYSV
 define OEM6_BUILD_CMDS
 	cd $(KUBOS_SOURCE_DIR)/services/novatel-oem6-service && \
 	PATH=$(PATH):~/.cargo/bin:$(HOST_DIR)/bin && \
-	CC=$(TARGET_CC) RUSTFLAGS="-Clinker=$(TARGET_CC)" cargo build --package novatel-oem6-service --target $(CARGO_TARGET) --release
+	$(KUBOS_CARGO_CROSS_ENV) cargo build --package novatel-oem6-service --target $(CARGO_TARGET) --release
 endef
 
 # Generate the config settings for the service and add them to a fragment file

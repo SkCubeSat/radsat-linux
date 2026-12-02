@@ -10,7 +10,7 @@ KUBOS_COMMS_CLI_POST_INSTALL_TARGET_HOOKS += COMMS_CLI_INSTALL_TARGET_CMDS
 define COMMS_CLI_BUILD_CMDS
 	cd $(KUBOS_DIR) && \
 	PATH=$(PATH):~/.cargo/bin && \
-	PKG_CONFIG_ALLOW_CROSS=1 CC=$(TARGET_CC) RUSTFLAGS="-Clinker=$(TARGET_CC)" cargo build --package comms-cli --target $(CARGO_TARGET) --release
+	$(KUBOS_CARGO_CROSS_ENV) cargo build --package comms-cli --target $(CARGO_TARGET) --release
 endef
 
 # Install the CLI into the rootfs file system. This is an operator tool, not a

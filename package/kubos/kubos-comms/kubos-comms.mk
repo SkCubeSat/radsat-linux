@@ -13,7 +13,7 @@ KUBOS_COMMS_POST_INSTALL_TARGET_HOOKS += COMMS_INSTALL_INIT_SYSV
 define COMMS_BUILD_CMDS
 	cd $(KUBOS_DIR) && \
 	PATH=$(PATH):~/.cargo/bin && \
-	PKG_CONFIG_ALLOW_CROSS=1 CC=$(TARGET_CC) RUSTFLAGS="-Clinker=$(TARGET_CC)" cargo build --package comms-services --target $(CARGO_TARGET) --release
+	$(KUBOS_CARGO_CROSS_ENV) cargo build --package comms-services --target $(CARGO_TARGET) --release
 endef
 
 # Comms TOML lives in the private kubos-config repo (local/kubos-config.toml).

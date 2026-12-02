@@ -27,9 +27,25 @@ ARTIFACT_DIR=${RADSAT_ARTIFACT_DIR:-}
 
 sync_one() {
   local rel=$1
+  if [ ! -f "$SRC/$rel" ]; then
+    echo "skip missing $rel (not in SRC)"
+    return 0
+  fi
   mkdir -p "$(dirname "$DST/$rel")"
   # Windows checkout may be CRLF; Buildroot scripts must be LF.
   tr -d '\r' < "$SRC/$rel" > "$DST/$rel"
+  case "$rel" in
+    *.sh|*/post-build.sh|*/post-image.sh|*/overlay/sbin/*|*/overlay/usr/sbin/*|*/init.d/*|*/kubos-*/*)
+      # Keep shebang scripts executable; tr redirect drops mode bits.
+      if head -n1 "$DST/$rel" 2>/dev/null | grep -q '^#!'; then
+        chmod +x "$DST/$rel"
+      fi
+      ;;
+  esac
+  # Always +x board post hooks even without shebang detection miss
+  case "$rel" in
+    */post-build.sh|*/post-image.sh) chmod +x "$DST/$rel" ;;
+  esac
   echo "synced $rel"
 }
 
@@ -200,6 +216,7 @@ sync_one common/patches/uboot/0022-bbb-fram-layout-v8.patch
 sync_one common/patches/uboot/0023-bbb-honor-sysboot-sd-select.patch
 sync_one package/kubos/kubos.mk
 sync_one package/kubos/kubos-comms/kubos-comms.mk
+sync_one package/kubos/kubos-comms-cli/kubos-comms-cli.mk
 # Flight kubos-config comes from private SkCubeSat/kubos-config (see sync_flight_config)
 sync_one package/kubos/kubos-clyde-3g-eps/kubos-clyde-3g-eps.mk
 sync_one package/kubos/kubos-cube-adcs/kubos-cube-adcs.mk
@@ -290,9 +307,20 @@ if [[ "${FORCE_UBOOT:-1}" == "1" ]]; then
   [[ -d "$OUT/build/uboot-1.1.0" ]] && make O="$OUT" uboot-dirclean || true
 fi
 if [[ "${FORCE_KUBOS:-1}" == "1" ]]; then
-  make O="$OUT" kubos-dirclean || true
-  make O="$OUT" kubos-fram-dirclean || true
-  make O="$OUT" kubos-mram-dirclean || true
+  # Every KubOS package binary (core + payload services), not just kubos/fram/mram.
+  echo "FORCE_KUBOS=1: wipe all kubos* build dirs + dirclean for from-scratch rebuild"
+  # Drop -custom / leftover trees first so make targets cannot miss renamed dirs.
+  find "$OUT/build" -maxdepth 1 -type d -name 'kubos*' -print0 2>/dev/null \
+    | xargs -0 -r rm -rf
+  for pkg in kubos kubos-fram kubos-mram kubos-hal-i2c kubos-service-lib kubos-app-api \
+             kubos-core-app-service kubos-core-file-transfer kubos-core-scheduler \
+             kubos-core-shell kubos-core-telemetry-db kubos-monitor kubos-comms \
+             kubos-comms-cli kubos-gpio kubos-cnn kubos-snn kubos-analog-ic \
+             kubos-isis-ants kubos-clyde-3g-eps kubos-mai400 kubos-dosimeter \
+             kubos-cube-adcs kubos-novatel-oem6 kubos-novatel-oem7 kubos-nsl-duplex \
+             kubos-star-risc kubos-pumpkin-mcu kubos-pumpkin-mcu-api kubos-pumpkin-wdt; do
+    make O="$OUT" "${pkg}-dirclean" || true
+  done
 fi
 
 # If target rootfs was wiped earlier, force every package to reinstall into it.

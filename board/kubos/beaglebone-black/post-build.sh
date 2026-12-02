@@ -36,4 +36,9 @@ rm -f \
 	"$TARGET/usr/sbin/iftop" \
 	2>/dev/null || true
 
-echo "post-build: stripped dropbear/ssh/ethtool from rootfs"
+# Kpacks are injected in post-image into /upgrade for genimage only.
+# Never leave them in TARGET_DIR when rootfs.ext2 (256M) is packed.
+mkdir -p "$TARGET/upgrade"
+find "$TARGET/upgrade" -mindepth 1 -maxdepth 1 -delete
+
+echo "post-build: stripped dropbear/ssh/ethtool from rootfs; cleared /upgrade"
