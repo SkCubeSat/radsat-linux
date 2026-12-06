@@ -39,7 +39,7 @@ define CUBE_ADCS_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CUBE_ADCS_INIT_LVL}kubos-cube-adcs start"' >> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CUBE_ADCS_INIT_LVL}kubos-cube-adcs stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_CUBE_ADCS_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
-	echo '	IF ${BR2_KUBOS_CUBE_ADCS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CUBE_ADCS_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_CUBE_ADCS_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_CUBE_ADCS_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-cube-adcs.cfg
 endef
 

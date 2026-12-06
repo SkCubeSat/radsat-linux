@@ -49,7 +49,7 @@ define MRAM_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_MRAM_INIT_LVL}kubos-mram start"' >> $(TARGET_DIR)/etc/monit.d/kubos-mram.cfg
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_MRAM_INIT_LVL}kubos-mram stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-mram.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_MRAM_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-mram.cfg
-	echo '	IF ${BR2_KUBOS_MRAM_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_MRAM_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_MRAM_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_MRAM_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-mram.cfg
 endef
 

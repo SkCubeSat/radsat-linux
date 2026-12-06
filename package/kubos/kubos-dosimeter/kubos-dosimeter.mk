@@ -38,7 +38,7 @@ define DOSIMETER_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_DOSIMETER_INIT_LVL}kubos-dosimeter start"' >> $(TARGET_DIR)/etc/monit.d/kubos-dosimeter.cfg
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_DOSIMETER_INIT_LVL}kubos-dosimeter stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-dosimeter.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_DOSIMETER_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-dosimeter.cfg
-	echo '	IF ${BR2_KUBOS_DOSIMETER_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_DOSIMETER_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_DOSIMETER_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_DOSIMETER_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-dosimeter.cfg
 endef
 

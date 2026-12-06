@@ -37,7 +37,7 @@ define SNN_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_SNN_INIT_LVL}kubos-snn start"' >> $(TARGET_DIR)/etc/monit.d/kubos-snn.cfg
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_SNN_INIT_LVL}kubos-snn stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-snn.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_SNN_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-snn.cfg
-	echo '	IF ${BR2_KUBOS_SNN_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_SNN_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_SNN_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_SNN_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-snn.cfg
 endef
 

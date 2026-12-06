@@ -41,4 +41,31 @@ rm -f \
 mkdir -p "$TARGET/upgrade"
 find "$TARGET/upgrade" -mindepth 1 -maxdepth 1 -delete
 
-echo "post-build: stripped dropbear/ssh/ethtool from rootfs; cleared /upgrade"
+# Monit config hygiene:
+# - Kubos wrote "RESTART" (needs RESTARTS) and bare "REBOOT" (invalid) —
+#   that made monit exit and ::respawn crash-loop (current spikes).
+	# - shell/file are UDP GraphQL; monit PORT (TCP or UDP) probes false-fail —
+	#   drop those lines; PIDFILE supervision is enough.
+	# - dosimeter listens on 8093 (kubos-config); old BR2 default was 8080.
+if [ -d "$TARGET/etc/monit.d" ]; then
+	for f in "$TARGET/etc/monit.d"/*.cfg; do
+		[ -f "$f" ] || continue
+		sed -i \
+			-e 's/RESTART WITHIN/RESTARTS WITHIN/g' \
+			-e 's/THEN REBOOT/THEN EXEC "\/sbin\/reboot"/g' \
+			"$f"
+	done
+	for f in \
+		"$TARGET/etc/monit.d/kubos-shell-service.cfg" \
+		"$TARGET/etc/monit.d/kubos-file-service.cfg"
+	do
+		[ -f "$f" ] || continue
+		sed -i -E '/IF FAILED PORT /d' "$f"
+	done
+	if [ -f "$TARGET/etc/monit.d/kubos-dosimeter.cfg" ]; then
+		sed -i -E 's/IF FAILED PORT 8080/IF FAILED PORT 8093/' \
+			"$TARGET/etc/monit.d/kubos-dosimeter.cfg"
+	fi
+fi
+
+echo "post-build: stripped dropbear/ssh/ethtool from rootfs; cleared /upgrade; fixed monit.d syntax"

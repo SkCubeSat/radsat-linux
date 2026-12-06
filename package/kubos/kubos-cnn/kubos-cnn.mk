@@ -40,7 +40,7 @@ define CNN_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CNN_INIT_LVL}kubos-cnn start"' >> $(TARGET_DIR)/etc/monit.d/kubos-cnn.cfg
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CNN_INIT_LVL}kubos-cnn stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-cnn.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_CNN_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-cnn.cfg
-	echo '	IF ${BR2_KUBOS_CNN_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CNN_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_CNN_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_CNN_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-cnn.cfg
 endef
 

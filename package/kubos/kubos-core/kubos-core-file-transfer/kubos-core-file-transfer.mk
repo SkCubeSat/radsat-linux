@@ -44,8 +44,9 @@ define FILE_TRANSFER_INSTALL_TARGET_CMDS
 	echo 'CHECK PROCESS file-service PIDFILE /var/run/file-service.pid' > $(TARGET_DIR)/etc/monit.d/kubos-file-service.cfg
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CORE_FILE_TRANSFER_INIT_LVL}kubos-core-file-transfer start"' >> $(TARGET_DIR)/etc/monit.d/kubos-file-service.cfg 
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CORE_FILE_TRANSFER_INIT_LVL}kubos-core-file-transfer stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-file-service.cfg
-	echo '	IF FAILED PORT ${BR2_KUBOS_CORE_FILE_TRANSFER_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-file-service.cfg
-	echo '	IF ${BR2_KUBOS_CORE_FILE_TRANSFER_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CORE_FILE_TRANSFER_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	# file-service is UDP GraphQL — monit PORT/UDP probes false-fail (no reply).
+	# PIDFILE check alone is enough; process death still triggers restart.
+	echo '	IF ${BR2_KUBOS_CORE_FILE_TRANSFER_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_CORE_FILE_TRANSFER_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-file-service.cfg  
 endef
 

@@ -38,7 +38,7 @@ define TELEMETRY_DB_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CORE_TELEMETRY_DB_INIT_LVL}kubos-core-telemetry-db start"' >> $(TARGET_DIR)/etc/monit.d/kubos-telemetry-db.cfg 
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CORE_TELEMETRY_DB_INIT_LVL}kubos-core-telemetry-db stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-telemetry-db.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_CORE_TELEMETRY_DB_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-telemetry-db.cfg
-	echo '	IF ${BR2_KUBOS_CORE_TELEMETRY_DB_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CORE_TELEMETRY_DB_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_CORE_TELEMETRY_DB_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_CORE_TELEMETRY_DB_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-telemetry-db.cfg  
 endef
 

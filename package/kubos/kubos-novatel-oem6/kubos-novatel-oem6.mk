@@ -37,7 +37,7 @@ define OEM6_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_NOVATEL_OEM6_INIT_LVL}kubos-novatel-oem6 start"' >> $(TARGET_DIR)/etc/monit.d/kubos-novatel-oem6.cfg 
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_NOVATEL_OEM6_INIT_LVL}kubos-novatel-oem6 stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-novatel-oem6.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_NOVATEL_OEM6_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-novatel-oem6.cfg
-	echo '	IF ${BR2_KUBOS_NOVATEL_OEM6_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_NOVATEL_OEM6_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_NOVATEL_OEM6_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_NOVATEL_OEM6_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-novatel-oem6.cfg 
 endef
 

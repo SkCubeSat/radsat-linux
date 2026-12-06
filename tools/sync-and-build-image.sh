@@ -251,8 +251,8 @@ sync_one common/patches/linux/0006-arm-omap-am33xx-watchdog-restart.patch
 sync_one common/patches/linux/0007-i2c-omap-force-restart.patch
 sync_one common/patches/linux/0008-watchdog-quiet-restart-nowayout.patch
 sync_one common/patches/linux/0009-mmc-block-name-by-host-index.patch
-sync_one common/patches/linux/0010-i2c-omap-irq-storm-harden.patch
-sync_one common/patches/linux/0011-serial-8250-omap-irq-recover.patch
+# 0010 (i2c harden) and 0011 (uart soft-reset) removed — false-trigger soft
+# resets wrecked ttyS0 and made i2c2 worse. Keep 0005 IRQ storm stop + 0012 CAN.
 sync_one common/patches/linux/0012-can-c_can-autonomous-busoff-recover.patch
 sync_one board/kubos/beaglebone-black/overlay/etc/init.d/S92radsat-boot-stamp
 sync_one board/kubos/beaglebone-black/overlay/etc/radsat-image-id
@@ -298,8 +298,8 @@ fi
 
 # Optional heavy cleans — set FORCE_UBOOT=1 / FORCE_KUBOS=1 / FORCE_LINUX=1.
 # Default FORCE_UBOOT=1 when dual-uboot patches change (caller may override).
-# FORCE_LINUX=1 re-extracts the kernel so common/patches/linux (incl. 0010 I2C,
-# 0011 UART, 0012 CAN bus-off) is applied cleanly; use when those change.
+# FORCE_LINUX=1 re-extracts the kernel so common/patches/linux (0003–0009, 0012)
+# re-apply cleanly; use when those change.
 if [[ -f "$OUT/force-linux-rebuild.flag" ]]; then
   FORCE_LINUX=1
 fi
@@ -339,7 +339,7 @@ export BUILD_FLIGHT_IMAGE="${BUILD_FLIGHT_IMAGE:-1}"
 echo "BUILD_FLIGHT_IMAGE=$BUILD_FLIGHT_IMAGE" | tee -a "$LOG"
 apply_root_passwd
 if [[ "${FORCE_LINUX:-0}" == "1" ]]; then
-  echo "FORCE_LINUX=1: linux-dirclean so 0003-0012 re-apply" | tee -a "$LOG"
+  echo "FORCE_LINUX=1: linux-dirclean so linux patches re-apply" | tee -a "$LOG"
   make O="$OUT" linux-dirclean || true
   rm -f "$OUT/force-linux-rebuild.flag"
 fi
@@ -410,17 +410,9 @@ if [[ ! -f "$OUT/images/kubos-linux.img" ]]; then
   exit 1
 fi
 
-# Prove I2C storm patches landed in the kernel that went into the image.
-OMAP_C="$OUT/build/linux-4.4.23/drivers/i2c/busses/i2c-omap.c"
+# Prove base I2C IRQ-storm stop (0005) landed; do not require removed 0010/0011.
 OMAP_O="$OUT/build/linux-4.4.23/drivers/i2c/busses/i2c-omap.o"
 VMLINUX="$OUT/build/linux-4.4.23/vmlinux"
-if [[ -f "$OMAP_C" ]]; then
-  if ! grep -q 'Idle listen must NOT arm XRDY' "$OMAP_C"; then
-    echo "VERIFY_FAIL: 0010 missing from i2c-omap.c" | tee -a "$LOG"
-    exit 1
-  fi
-  echo "VERIFY: 0010 present in i2c-omap.c" | tee -a "$LOG"
-fi
 if [[ -f "$OMAP_O" ]]; then
   if ! strings "$OMAP_O" | grep -Fq 'I2C IRQ stuck'; then
     echo "VERIFY_FAIL: 0005 missing from i2c-omap.o" | tee -a "$LOG"

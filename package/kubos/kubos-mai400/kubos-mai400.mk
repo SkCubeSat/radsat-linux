@@ -35,7 +35,7 @@ define MAI400_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_MAI400_INIT_LVL}kubos-mai400 start"' >> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg 
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_MAI400_INIT_LVL}kubos-mai400 stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_MAI400_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
-	echo '	IF ${BR2_KUBOS_MAI400_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_MAI400_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_MAI400_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_MAI400_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-mai400.cfg
 endef
 

@@ -39,7 +39,7 @@ define CLYDE_3G_EPS_INSTALL_TARGET_CMDS
 	echo '	START PROGRAM = "/etc/init.d/S${BR2_KUBOS_CLYDE_3G_EPS_INIT_LVL}kubos-clyde-3g-eps start"' >> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg 
 	echo '	STOP PROGRAM = "/etc/init.d/S${BR2_KUBOS_CLYDE_3G_EPS_INIT_LVL}kubos-clyde-3g-eps stop"' >> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg
 	echo '	IF FAILED PORT ${BR2_KUBOS_CLYDE_3G_EPS_PORT} THEN restart' >> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg
-	echo '	IF ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_COUNT} RESTART WITHIN ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_CYCLES} CYCLES THEN REBOOT' \
+	echo '	IF ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_COUNT} RESTARTS WITHIN ${BR2_KUBOS_CLYDE_3G_EPS_RESTART_CYCLES} CYCLES THEN EXEC "/sbin/reboot"' \
 	>> $(TARGET_DIR)/etc/monit.d/kubos-clyde-3g-eps.cfg 
 endef
 
